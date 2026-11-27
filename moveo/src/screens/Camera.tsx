@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { PoseLandmarker } from '@mediapipe/tasks-vision';
-import { put, uid, type Measurement, type Visit, get } from '../lib/db';
-import { drawMeasurement, drawSkeleton, unitFor } from '../lib/draw';
+import { clientName, fmtDate, get, put, uid, type Client, type Measurement, type Visit } from '../lib/db';
+import { canvasToFile, composeCard, drawMeasurement, drawSkeleton, photoName, unitFor } from '../lib/draw';
+import { shareFile } from '../lib/share';
 import { OneEuro, type Pt } from '../lib/geometry';
 import { useLevel } from '../lib/level';
 import { getLandmarker } from '../lib/pose';
@@ -25,6 +26,16 @@ export default function Camera({ visitId, testId, side }: { visitId: string; tes
   const [count, setCount] = useState(0);
   const [warn, setWarn] = useState(false);
   const level = useLevel();
+  const [who, setWho] = useState({ client: '', date: '' });
+  const [flash, setFlash] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      const v = await get<Visit>('visits', visitId);
+      const c = v && (await get<Client>('clients', v.clientId));
+      if (v && c) setWho({ client: clientName(c), date: fmtDate(v.date) });
+    })();
+  }, [visitId]);
 
   // fotocamera
   useEffect(() => {
@@ -157,6 +168,27 @@ export default function Camera({ visitId, testId, side }: { visitId: string; tes
     nav.replace({ name: 'review', measurementId: m.id });
   }
 
+  /** Foto con linee, gradi e dati da salvare nel rullino (Condividi → Salva immagine). */
+  function photoToCameraRoll() {
+    const v = videoRef.current;
+    const s = state.current;
+    if (!v || !v.videoWidth || !s.points) {
+      alert('Nessuna persona rilevata: inquadra bene il paziente.');
+      return;
+    }
+    const card = composeCard(v, v.videoWidth, v.videoHeight, s.points, {
+      client: who.client,
+      date: who.date,
+      test,
+      sideLabel: sideLabel(side),
+      value: s.value,
+      peak: Number.isFinite(s.peak) ? s.peak : undefined,
+    });
+    setFlash(true);
+    setTimeout(() => setFlash(false), 180);
+    shareFile(canvasToFile(card, photoName(who.client, test, sideLabel(side))));
+  }
+
   function shoot() {
     if (count) return;
     if (!timer) return void capture();
@@ -200,6 +232,7 @@ export default function Camera({ visitId, testId, side }: { visitId: string; tes
       {status && <div className="cam-status">{status}</div>}
       {!status && warn && <div className="cam-warn">Punti del {test.joint.toLowerCase()} non ben visibili: avvicina o centra il paziente</div>}
       {count > 0 && <div className="countdown">{count}</div>}
+      {flash && <div className="flash" />}
 
       <div className="cam-bottom">
         <div className="readout">
@@ -210,9 +243,20 @@ export default function Camera({ visitId, testId, side }: { visitId: string; tes
           </div>
         </div>
         <div className="cam-controls">
-          <button className={`cam-pill ${swap ? 'on' : ''}`} onClick={() => setSwap((x) => !x)} title="Se le linee sono sull'arto sbagliato">⇄ lato</button>
-          <button className="shutter" onClick={shoot} aria-label="Scatta" />
-          <button className="cam-pill" onClick={() => setTimer((t) => (t === 0 ? 3 : t === 3 ? 5 : 0))}>⏱ {timer ? `${timer}s` : 'off'}</button>
+          <div className="cam-side">
+            <button className={`cam-pill ${swap ? 'on' : ''}`} onClick={() => setSwap((x) => !x)} title="Se le linee sono sull'arto sbagliato">⇄ lato</button>
+            <button className="cam-pill" onClick={() => setTimer((t) => (t === 0 ? 3 : t === 3 ? 5 : 0))}>⏱ {timer ? `${timer}s` : 'off'}</button>
+          </div>
+          <div className="cam-shot">
+            <button className="shutter" onClick={shoot} aria-label="Salva nella visita" />
+            <span>Salva nella visita</span>
+          </div>
+          <div className="cam-shot">
+            <button className="roll-btn" onClick={photoToCameraRoll} aria-label="Salva in Foto">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" /></svg>
+            </button>
+            <span>Salva in Foto</span>
+          </div>
         </div>
       </div>
     </div>

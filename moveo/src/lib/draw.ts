@@ -164,3 +164,97 @@ export async function renderAnnotated(
   drawMeasurement(ctx, test, points.map((q) => ({ x: q.x * s, y: q.y * s })), value, unitFor(c.width, c.height));
   return c;
 }
+
+export interface CardInfo {
+  client: string;
+  date: string;
+  test: TestDef;
+  sideLabel: string;
+  value: number;
+  peak?: number;
+}
+
+/** Giudizio sintetico rispetto al valore normale. */
+export function romStatus(value: number, normal: number): { text: string; color: string } {
+  const p = value / normal;
+  if (p >= 0.9) return { text: 'Nella norma', color: '#4ade80' };
+  if (p >= 0.7) return { text: 'Lievemente limitata', color: '#fbbf24' };
+  return { text: 'Limitata', color: '#f87171' };
+}
+
+/**
+ * Foto pronta da salvare: immagine con linee e gradi + fascia con i dati del test.
+ * Tutto sincrono, così si può condividere subito dentro il tocco dell'utente (requisito di iOS).
+ */
+export function composeCard(
+  source: CanvasImageSource,
+  sw: number,
+  sh: number,
+  points: Pt[],
+  info: CardInfo,
+  maxSide = 1600,
+): HTMLCanvasElement {
+  const s = Math.min(1, maxSide / Math.max(sw, sh));
+  const w = Math.round(sw * s);
+  const h = Math.round(sh * s);
+  const band = Math.round(Math.max(w * 0.3, 170));
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h + band;
+  const ctx = c.getContext('2d')!;
+  ctx.drawImage(source, 0, 0, w, h);
+  drawMeasurement(ctx, info.test, points.map((q) => ({ x: q.x * s, y: q.y * s })), info.value, unitFor(w, h));
+
+  // fascia dati
+  ctx.fillStyle = '#0b1220';
+  ctx.fillRect(0, h, w, band);
+  ctx.fillStyle = '#22d3ee';
+  ctx.fillRect(0, h, w, Math.max(3, band * 0.025));
+  const pad = band * 0.1;
+  const f = (px: number, weight = 600) => `${weight} ${Math.round(px)}px -apple-system, system-ui, sans-serif`;
+  const st = Number.isFinite(info.value) ? romStatus(info.value, info.test.normal) : { text: '', color: '#fff' };
+
+  // valore grande a destra
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = f(band * 0.42, 800);
+  ctx.fillStyle = st.color;
+  ctx.fillText(Number.isFinite(info.value) ? `${Math.round(info.value)}°` : '—', w - pad, h + band * 0.52);
+  ctx.font = f(band * 0.1, 500);
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  const pct = Number.isFinite(info.value) ? ` (${Math.round((info.value / info.test.normal) * 100)}%)` : '';
+  ctx.fillText(`norma ${info.test.normal}°${pct}`, w - pad, h + band * 0.68);
+  if (info.peak != null && Number.isFinite(info.peak)) ctx.fillText(`max ${Math.round(info.peak)}°`, w - pad, h + band * 0.82);
+
+  // testi a sinistra
+  ctx.textAlign = 'left';
+  const maxW = w * 0.6;
+  ctx.fillStyle = '#ffffff';
+  ctx.font = f(band * 0.13, 700);
+  ctx.fillText(`${info.test.joint} · ${info.test.name}`, pad, h + band * 0.24, maxW);
+  ctx.font = f(band * 0.105, 500);
+  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  ctx.fillText(`Lato ${info.sideLabel.toLowerCase()}`, pad, h + band * 0.4, maxW);
+  ctx.font = f(band * 0.12, 700);
+  ctx.fillStyle = st.color;
+  ctx.fillText(st.text, pad, h + band * 0.58, maxW);
+  ctx.font = f(band * 0.095, 500);
+  ctx.fillStyle = 'rgba(255,255,255,0.65)';
+  ctx.fillText(`${info.client} · ${info.date}`, pad, h + band * 0.76, maxW);
+  ctx.font = f(band * 0.075, 600);
+  ctx.fillStyle = 'rgba(34,211,238,0.8)';
+  ctx.fillText('Moveo', pad, h + band * 0.91);
+  return c;
+}
+
+/** Canvas → File JPEG in modo sincrono. */
+export function canvasToFile(c: HTMLCanvasElement, name: string): File {
+  const data = c.toDataURL('image/jpeg', 0.9);
+  const bin = atob(data.split(',')[1]);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new File([bytes], name, { type: 'image/jpeg' });
+}
+
+export const photoName = (client: string, test: TestDef, side: string) =>
+  `Moveo_${client}_${test.joint}_${test.name}_${side}.jpg`.replace(/[^\wÀ-ÿ.-]+/g, '_');

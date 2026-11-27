@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { del, get, put, type Measurement } from '../lib/db';
-import { drawMeasurement, renderAnnotated, unitFor } from '../lib/draw';
+import { clientName, del, fmtDate, get, put, type Client, type Measurement, type Visit } from '../lib/db';
+import { canvasToFile, composeCard, drawMeasurement, photoName, unitFor } from '../lib/draw';
 import type { Pt } from '../lib/geometry';
 import { computeValue, sideLabel, testById } from '../lib/tests';
 import { shareFile } from '../lib/share';
@@ -16,6 +16,7 @@ export default function Review({ measurementId }: { measurementId: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const loupeRef = useRef<HTMLCanvasElement>(null);
   const bmpRef = useRef<ImageBitmap | null>(null);
+  const [who, setWho] = useState({ client: '', date: '' });
   const drag = useRef<{ i: number; sx: number; sy: number; px: number; py: number } | null>(null);
 
   useEffect(() => {
@@ -25,6 +26,9 @@ export default function Review({ measurementId }: { measurementId: string }) {
       bmpRef.current = await createImageBitmap(x.photo);
       setM(x);
       setPoints(x.points);
+      const v = await get<Visit>('visits', x.visitId);
+      const c = await get<Client>('clients', x.clientId);
+      if (v && c) setWho({ client: clientName(c), date: fmtDate(v.date) });
     })();
     return () => bmpRef.current?.close();
   }, [measurementId]);
@@ -114,17 +118,22 @@ export default function Review({ measurementId }: { measurementId: string }) {
     await del('measurements', m.id);
     nav.back();
   }
-  async function share() {
-    if (!m || !test) return;
-    const c = await renderAnnotated(m.photo, test, points, value, 2000);
-    const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), 'image/jpeg', 0.9));
-    const file = new File([blob], `${test.joint}-${test.name}-${sideLabel(m.side)}.jpg`.replace(/[^\w.-]+/g, '_'), { type: 'image/jpeg' });
-    await shareFile(file);
+  function share() {
+    if (!m || !test || !bmpRef.current) return;
+    const card = composeCard(bmpRef.current, bmpRef.current.width, bmpRef.current.height, points, {
+      client: who.client,
+      date: who.date,
+      test,
+      sideLabel: sideLabel(m.side),
+      value,
+      peak: m.peak,
+    });
+    shareFile(canvasToFile(card, photoName(who.client, test, sideLabel(m.side))));
   }
 
   return (
     <>
-      <Header title={`${test.joint} · ${test.name}`} right={<button className="link" onClick={share}>Condividi</button>} />
+      <Header title={`${test.joint} · ${test.name}`} right={<button className="link" onClick={share}>Salva in Foto</button>} />
       <main className="page review">
         <div className="review-head">
           <div>
@@ -153,6 +162,7 @@ export default function Review({ measurementId }: { measurementId: string }) {
           <input value={m.note ?? ''} onChange={(e) => setM({ ...m, note: e.target.value })} placeholder="es. dolore a fine corsa" />
         </label>
         <button className="btn primary block" onClick={save}>Salva misura</button>
+        <button className="btn block" onClick={share}>Salva in Foto / Condividi (con dati)</button>
         <div className="actions">
           <button className="btn" onClick={retake}>Rifai</button>
           <button className="btn danger" onClick={remove}>Elimina</button>
