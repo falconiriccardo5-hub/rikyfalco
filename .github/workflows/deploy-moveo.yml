@@ -1,0 +1,46 @@
+# Pubblica Moveo (analisi della mobilità, cartella moveo/) su Cloudflare a ogni modifica su main.
+# Si può anche lanciare a mano: GitHub → Actions → "Deploy Moveo" → Run workflow.
+# Usa gli stessi secret del gestionale: CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID.
+name: Deploy Moveo
+
+on:
+  push:
+    branches: [main]
+    paths: ['moveo/**', '.github/workflows/deploy-moveo.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-moveo
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: moveo
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: moveo/package-lock.json
+
+      - run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Pubblicazione
+        run: npx wrangler deploy

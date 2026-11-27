@@ -6,6 +6,8 @@ name: Deploy su Cloudflare
 on:
   push:
     branches: [main]
+    # Moveo ha un suo workflow (deploy-moveo.yml)
+    paths-ignore: ['moveo/**', '.github/workflows/deploy-moveo.yml']
   workflow_dispatch:
 
 # Un deploy alla volta: un nuovo merge attende che il precedente finisca

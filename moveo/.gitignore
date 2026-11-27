@@ -1,0 +1,6 @@
+node_modules
+dist
+.wrangler
+# scaricati/copiati automaticamente da scripts/fetch-assets.mjs prima della build
+public/models/
+public/wasm/
