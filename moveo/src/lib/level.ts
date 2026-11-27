@@ -25,7 +25,7 @@ export interface Level {
 }
 
 /** Livella per telefono tenuto in verticale (ritratto). */
-export function useLevel(): Level | null {
+export function useLevel(mode: 'vertical' | 'top' = 'vertical'): Level | null {
   const [lvl, setLvl] = useState<Level | null>(null);
   useEffect(() => {
     let sx = 0, sy = 0, sz = 0, init = false, last = 0;
@@ -40,13 +40,21 @@ export function useLevel(): Level | null {
       const now = performance.now();
       if (now - last < 80) return;
       last = now;
-      const roll = (Math.atan2(Math.abs(sx), Math.abs(sy)) * 180) / Math.PI;
-      const pitch = (Math.atan2(Math.abs(sz), Math.hypot(sx, sy)) * 180) / Math.PI;
       const n = Math.hypot(sx, sy, sz) || 1;
-      setLvl({ roll, pitch, bx: Math.max(-1, Math.min(1, (sx / n) * 6)), by: Math.max(-1, Math.min(1, (sz / n) * 6)) });
+      const clamp = (v: number) => Math.max(-1, Math.min(1, v * 6));
+      if (mode === 'top') {
+        // telefono orizzontale che guarda in giù: la gravità deve essere lungo l'asse z
+        const roll = (Math.atan2(Math.abs(sx), Math.abs(sz)) * 180) / Math.PI;
+        const pitch = (Math.atan2(Math.abs(sy), Math.abs(sz)) * 180) / Math.PI;
+        setLvl({ roll, pitch, bx: clamp(sx / n), by: clamp(sy / n) });
+      } else {
+        const roll = (Math.atan2(Math.abs(sx), Math.abs(sy)) * 180) / Math.PI;
+        const pitch = (Math.atan2(Math.abs(sz), Math.hypot(sx, sy)) * 180) / Math.PI;
+        setLvl({ roll, pitch, bx: clamp(sx / n), by: clamp(sz / n) });
+      }
     };
     window.addEventListener('devicemotion', on);
     return () => window.removeEventListener('devicemotion', on);
-  }, []);
+  }, [mode]);
   return lvl;
 }

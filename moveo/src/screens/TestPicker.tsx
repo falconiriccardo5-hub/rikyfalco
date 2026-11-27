@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { requestMotion } from '../lib/level';
-import { JOINTS, TESTS, testById, type Side } from '../lib/tests';
+import { GROUPS, TESTS, testById, type Side } from '../lib/tests';
 import { useNav } from '../nav';
 import { Header } from '../ui';
 
@@ -8,6 +8,7 @@ export default function TestPicker({ visitId, testId, side }: { visitId: string;
   const nav = useNav();
   const [sel, setSel] = useState<string | undefined>(testId);
   const [s, setS] = useState<Side>(side ?? 'L');
+  const [more, setMore] = useState(false);
   const t = sel ? testById(sel) : undefined;
 
   async function start() {
@@ -21,24 +22,33 @@ export default function TestPicker({ visitId, testId, side }: { visitId: string;
       <>
         <Header title="Scegli il test" />
         <main className="page">
-          {JOINTS.map((j) => (
-            <section key={j}>
-              <h2 className="group">{j}</h2>
-              <ul className="list">
-                {TESTS.filter((x) => x.joint === j).map((x) => (
-                  <li key={x.id}>
-                    <button className="row" onClick={() => setSel(x.id)}>
-                      <span className="row-main">
-                        <span className="row-title">{x.name}</span>
-                        <span className="row-sub">telefono {x.view} · norma {x.normal}°</span>
-                      </span>
-                      <span className="chev">›</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+          {GROUPS.map((g) => {
+            const list = TESTS.filter((x) => x.group === g);
+            if (g === 'Altri test' && !more)
+              return (
+                <button key={g} className="btn block subtle" onClick={() => setMore(true)}>
+                  Mostra altri test ({list.length})
+                </button>
+              );
+            return (
+              <section key={g}>
+                <h2 className="group">{g}</h2>
+                <ul className="list">
+                  {list.map((x) => (
+                    <li key={x.id}>
+                      <button className="row" onClick={() => setSel(x.id)}>
+                        <span className="row-main">
+                          <span className="row-title">{g === 'Altri test' ? `${x.joint} · ${x.name}` : x.name}</span>
+                          <span className="row-sub">{x.position ? `${x.position} · ` : ''}norma {x.normal}°</span>
+                        </span>
+                        <span className="chev">›</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
         </main>
       </>
     );
@@ -55,13 +65,14 @@ export default function TestPicker({ visitId, testId, side }: { visitId: string;
           ))}
         </div>
         <section className="card">
-          <h3>Come eseguire il test</h3>
+          <h3>Come eseguire il test{t.position && <span className="muted"> · {t.position}</span>}</h3>
           <ol className="steps">
             {t.setup.map((x, i) => <li key={i}>{x}</li>)}
           </ol>
           <p className="muted small">
-            Telefono {t.view} rispetto al paziente. Per la massima precisione: telefono fermo (meglio su treppiede) e in bolla,
-            articolazione al centro dell'inquadratura, persona intera nel riquadro, buona luce, abiti aderenti.
+            Telefono {t.view}. Per la massima precisione: telefono fermo (appoggiato o su treppiede),
+            {t.camera === 'top' ? ' orizzontale,' : ' in bolla,'} articolazione al centro dell'inquadratura, buona luce, abiti aderenti.
+            Se il paziente non viene riconosciuto puoi comunque scattare e posizionare i punti a mano sulla foto.
           </p>
         </section>
         <button className="btn primary block" onClick={start}>Avvia fotocamera</button>

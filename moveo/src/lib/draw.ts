@@ -100,6 +100,19 @@ export function drawMeasurement(
     r = L * 0.4;
     ctx.lineWidth = unit * 0.7;
     mid = arc(ctx, vertex, ref, v, r);
+  } else if (g.kind === 'axis') {
+    // asse del corpo (spalle → bacino) e sua parallela passante per il ginocchio
+    vertex = p[2];
+    const ax = sub(p[1], p[0]);
+    const v = sub(p[3], p[2]);
+    const L = len(v);
+    const k = L / (len(ax) || 1);
+    seg(ctx, p[0], p[1], COLORS.ref, true);
+    seg(ctx, p[2], { x: p[2].x + ax.x * k, y: p[2].y + ax.y * k }, COLORS.ref, true);
+    seg(ctx, p[2], p[3], COLORS.line);
+    r = L * 0.4;
+    ctx.lineWidth = unit * 0.7;
+    mid = arc(ctx, vertex, ax, v, r);
   } else {
     vertex = p[0];
     const s1 = sub(p[1], p[0]);

@@ -6,7 +6,7 @@ import { shareFile } from '../lib/share';
 import { OneEuro, type Pt } from '../lib/geometry';
 import { useLevel } from '../lib/level';
 import { getLandmarker } from '../lib/pose';
-import { computeValue, landmarkIndex, sideLabel, testById, type Side } from '../lib/tests';
+import { computeValue, defaultPoints, landmarkIndices, sideLabel, testById, type Side } from '../lib/tests';
 import { useNav } from '../nav';
 
 const MIN_VIS = 0.55;
@@ -25,7 +25,7 @@ export default function Camera({ visitId, testId, side }: { visitId: string; tes
   const [timer, setTimer] = useState(0);
   const [count, setCount] = useState(0);
   const [warn, setWarn] = useState(false);
-  const level = useLevel();
+  const level = useLevel(test.camera);
   const [who, setWho] = useState({ client: '', date: '' });
   const [flash, setFlash] = useState(false);
 
@@ -83,7 +83,7 @@ export default function Camera({ visitId, testId, side }: { visitId: string; tes
     let lastWarn = false;
     getLandmarker().then((l) => (lm = l)).catch(() => {});
     const effSide: Side = swap ? (side === 'L' ? 'R' : 'L') : side;
-    const idx = test.geometry.roles.map((r) => landmarkIndex(effSide, r));
+    const idx = test.geometry.roles.map((r) => landmarkIndices(effSide, r));
 
     const loop = () => {
       raf = requestAnimationFrame(loop);
@@ -114,8 +114,8 @@ export default function Camera({ visitId, testId, side }: { visitId: string; tes
       if (filters.length !== pose.length * 2) filters = pose.map(() => [new OneEuro(), new OneEuro()]).flat();
       const W = c.width, H = c.height;
       const pts = pose.map((p, i) => ({ x: filters[i * 2].filter(p.x * W, now), y: filters[i * 2 + 1].filter(p.y * H, now) }));
-      const visible = idx.every((i) => (pose[i].visibility ?? 1) >= MIN_VIS);
-      const p = idx.map((i) => pts[i]);
+      const visible = idx.every((g) => g.every((i) => (pose[i].visibility ?? 1) >= MIN_VIS));
+      const p = idx.map((g) => ({ x: g.reduce((a, i) => a + pts[i].x, 0) / g.length, y: g.reduce((a, i) => a + pts[i].y, 0) / g.length }));
       const value = computeValue(test, p);
       const s = state.current;
       s.points = p;
@@ -139,11 +139,9 @@ export default function Camera({ visitId, testId, side }: { visitId: string; tes
   async function capture() {
     const v = videoRef.current;
     const s = state.current;
-    if (!v || !s.points || !v.videoWidth) {
-      alert('Nessuna persona rilevata: inquadra bene il paziente.');
-      return;
-    }
-    const points = s.points.map((p) => ({ ...p }));
+    if (!v || !v.videoWidth) return;
+    // se la persona non è riconosciuta la foto si salva lo stesso: i punti si posizionano a mano
+    const points = s.points ? s.points.map((p) => ({ ...p })) : defaultPoints(test, v.videoWidth, v.videoHeight);
     const c = document.createElement('canvas');
     c.width = v.videoWidth;
     c.height = v.videoHeight;
@@ -172,8 +170,9 @@ export default function Camera({ visitId, testId, side }: { visitId: string; tes
   function photoToCameraRoll() {
     const v = videoRef.current;
     const s = state.current;
-    if (!v || !v.videoWidth || !s.points) {
-      alert('Nessuna persona rilevata: inquadra bene il paziente.');
+    if (!v || !v.videoWidth) return;
+    if (!s.points) {
+      alert('Paziente non riconosciuto: usa “Salva nella visita” e posiziona i punti a mano sulla foto, poi “Salva in Foto”.');
       return;
     }
     const card = composeCard(v, v.videoWidth, v.videoHeight, s.points, {
@@ -205,6 +204,7 @@ export default function Camera({ visitId, testId, side }: { visitId: string; tes
   }
 
   const levelOk = level && level.roll < 2 && level.pitch < 3;
+  const levelText = test.camera === 'top' ? 'Orizzontale' : 'In bolla';
 
   return (
     <div className="cam">
@@ -215,7 +215,7 @@ export default function Camera({ visitId, testId, side }: { visitId: string; tes
         <button className="cam-btn" onClick={nav.back} aria-label="Chiudi">✕</button>
         <div className="cam-title">
           <strong>{test.name}</strong>
-          <span>{test.joint} · {sideLabel(side)}</span>
+          <span>{test.position || test.joint} · {sideLabel(side)}</span>
         </div>
         <button className="cam-btn" onClick={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))} aria-label="Cambia fotocamera">⟲</button>
       </div>
@@ -225,7 +225,7 @@ export default function Camera({ visitId, testId, side }: { visitId: string; tes
           <div className="bubble-box">
             <span className="bubble" style={{ transform: `translate(${level.bx * 14}px, ${level.by * 14}px)` }} />
           </div>
-          <span>{levelOk ? 'In bolla' : `incl. ${level.roll.toFixed(1)}° · ${level.pitch.toFixed(1)}°`}</span>
+          <span>{levelOk ? levelText : `incl. ${level.roll.toFixed(1)}° · ${level.pitch.toFixed(1)}°`}</span>
         </div>
       )}
 

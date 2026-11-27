@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { angleFromVertical, interiorAngle, OneEuro } from '../src/lib/geometry';
-import { asymmetry, computeValue, testById, TESTS, landmarkIndex } from '../src/lib/tests';
+import { asymmetry, computeValue, testById, TESTS, landmarkIndices } from '../src/lib/tests';
 
 const t = (id: string) => testById(id)!;
 
@@ -54,9 +54,24 @@ describe('test clinici', () => {
   });
   it('ogni test usa punti esistenti del modello', () => {
     for (const x of TESTS) for (const r of x.geometry.roles) {
-      expect(landmarkIndex('L', r)).toBeGreaterThanOrEqual(11);
-      expect(landmarkIndex('R', r)).toBeLessThanOrEqual(32);
+      for (const i of [...landmarkIndices('L', r), ...landmarkIndices('R', r)]) {
+        expect(i).toBeGreaterThanOrEqual(11);
+        expect(i).toBeLessThanOrEqual(32);
+      }
     }
+  });
+  it('rotazione anca da supino: tibia parallela al corpo = 0°, ruotata di 40° = 40°', () => {
+    const sh = { x: 100, y: 0 }, hip = { x: 100, y: 300 }, knee = { x: 160, y: 300 };
+    expect(computeValue(t('hip_ir_supine'), [sh, hip, knee, { x: 160, y: 450 }])).toBeCloseTo(0);
+    const a = (40 * Math.PI) / 180;
+    expect(computeValue(t('hip_ir_supine'), [sh, hip, knee, { x: 160 + Math.sin(a) * 150, y: 300 + Math.cos(a) * 150 }])).toBeCloseTo(40);
+  });
+  it('rotazione anca da prono: tibia verticale = 0°', () => {
+    expect(computeValue(t('hip_er_prone'), [{ x: 0, y: 0 }, { x: 0, y: -200 }])).toBeCloseTo(0);
+  });
+  it('i nuovi test esistono', () => {
+    for (const x of ['shoulder_er0', 'shoulder_ir0', 'hip_ir', 'hip_er', 'hip_ir_supine', 'hip_er_supine', 'hip_ir_prone', 'hip_er_prone'])
+      expect(testById(x)).toBeTruthy();
   });
   it('asimmetria', () => {
     expect(asymmetry(90, 72)).toBeCloseTo(20);
