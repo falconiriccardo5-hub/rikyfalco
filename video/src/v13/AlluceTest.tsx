@@ -19,12 +19,11 @@ const f = finder(W);
 const END = D.dur;
 const RAW = 16.5; // durata del girato
 /* il girato viene usato due volte: riparte al cambio scena della frase 5 (coperto dalla transizione) */
-const CUT = Q[4].t;
-const RATE1 = Math.min(1, RAW / (CUT + 0.3));
-const RATE2 = Math.min(1, RAW / (END - CUT + 0.6));
+/* il girato riparte due volte, ai cambi scena delle frasi 4 e 7 (coperti dalle transizioni) */
+const PASS = [0, Q[3].t, Q[6].t, END + 0.6];
 
 /* zoom del girato per ogni frase (centro sugli alluci) */
-const ZOOM = [1.0, 1.12, 1.25, 1.35, 1.18, 1.08, 1.0];
+const ZOOM = [1.0, 1.12, 1.25, 1.35, 1.18, 1.08, 1.0, 1.0];
 const CX = 500;
 const CY = 1020;
 const zAt = (t: number) => {
@@ -41,12 +40,16 @@ const Footage: React.FC = () => {
   return (
     <AbsoluteFill style={{background: '#0b0b0b'}}>
       <AbsoluteFill style={{transform: `scale(${z})`, transformOrigin: `${CX}px ${CY}px`}}>
-        <Sequence durationInFrames={Math.round(CUT * 30) + 6}>
-          <OffthreadVideo src={staticFile('clone/g2_alluce_test_raw.mp4')} muted playbackRate={RATE1} style={{width: 1080, height: 1920}} />
-        </Sequence>
-        <Sequence from={Math.round(CUT * 30) + 6}>
-          <OffthreadVideo src={staticFile('clone/g2_alluce_test_raw.mp4')} muted playbackRate={RATE2} style={{width: 1080, height: 1920}} />
-        </Sequence>
+        {PASS.slice(0, -1).map((p0, i) => {
+          const from = i === 0 ? 0 : Math.round(p0 * 30) + 6;
+          const to = i === PASS.length - 2 ? Math.round(PASS[i + 1] * 30) : Math.round(PASS[i + 1] * 30) + 6;
+          const rate = Math.min(1, RAW / ((to - from) / 30 + 0.3));
+          return (
+            <Sequence key={i} from={from} durationInFrames={to - from}>
+              <OffthreadVideo src={staticFile('clone/g2_alluce_test_raw.mp4')} muted playbackRate={rate} style={{width: 1080, height: 1920}} />
+            </Sequence>
+          );
+        })}
       </AbsoluteFill>
       {/* velo scuro in alto per i testi */}
       <AbsoluteFill style={{background: 'linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,.25) 38%, rgba(0,0,0,0) 50%)'}} />
@@ -229,22 +232,30 @@ const S: Sc[] = [
   },
   ({a}) => (
     <>
-      <Steps items={[{txt: 'Allontana dalle dita', at: f('allontano', a)}, {txt: 'Tieni 2 secondi', at: f('tengo', a)}, {txt: 'Torna piano', at: f('torno', a)}]} />
-      <ToeArrows t0={f('allontano', a) + 0.2} />
-      <Hold t0={f('tengo', a)} x={880} y={360} />
+      <Steps items={[{txt: 'Separatori + elastico', at: a + 0.1}, {txt: "Verso l'altro piede", at: f('allontana', a)}, {txt: 'Tieni 2" e torna piano', at: f('tieni', a)}]} />
+      <ToeArrows t0={f('allontana', a) + 0.2} />
+      <Hold t0={f('tieni', a)} x={900} y={520} />
     </>
   ),
   ({a}) => (
     <>
       <Tag t0={a + 0.1} at={[540, 230]} text="ALL'INIZIO SI MUOVE POCO" bg="#fff" size={46} />
       <Tag t0={f('normale', a)} at={[540, 340]} text="È NORMALE" icon="ok" bg="#fff" size={46} rot={2} />
-      <Tag t0={f('cervello', a)} at={[540, 470]} text="🧠 IL CERVELLO RITROVA IL COMANDO" bg={C.blue} fg="#fff" size={36} />
+      <Tag t0={f('cervello', a)} t1={f('pratica', a) - 0.05} at={[540, 470]} text="🧠 IL CERVELLO RITROVA IL COMANDO" bg={C.blue} fg="#fff" size={36} />
+      <Tag t0={f('pratica', a)} at={[540, 470]} text="CON LA PRATICA: PIÙ CONTROLLO ↑" bg={C.blue} fg="#fff" size={38} />
     </>
   ),
   ({a}) => (
     <>
       <Tag t0={a + 0.05} at={[540, 260]} text="NON RADDRIZZA L'OSSO" icon="no" bg="#fff" size={50} />
       <Tag t0={f('allena', a)} at={[540, 400]} text="ALLENA IL CONTROLLO DEL PIEDE" icon="ok" bg={C.blue} fg="#fff" size={40} rot={2} />
+      <Tag t0={f('parto', a)} at={[540, 530]} text="IL MIO PUNTO DI PARTENZA" bg={C.ink} fg="#fff" size={40} />
+    </>
+  ),
+  ({a}) => (
+    <>
+      <BigSign t0={a + 0.05} top={170} size={96} bg={C.blue}>💾 SALVALO</BigSign>
+      <Tag t0={f('provalo', a)} at={[540, 440]} text="PROVALO STASERA A PIEDI NUDI 👣" bg="#fff" size={42} rot={2} />
     </>
   ),
   ({a}) => {
@@ -258,6 +269,8 @@ const S: Sc[] = [
         <Handle t0={w + 0.6} top={700} />
         <Sparkles t0={w} x={540} y={420} n={14} />
         <Tag t0={a + 0.1} t1={w - 0.1} at={[540, 300]} text="DA DOVE PARTIRE TU?" bg={C.ink} fg="#fff" size={50} />
+        <Tag t0={f('dolore', a)} at={[540, 950]} text="⚠️ DOLORE FORTE O DEFORMITÀ?" bg={C.red} fg="#fff" size={40} />
+        <Tag t0={f('medico', a) - 0.3} at={[540, 1060]} text="PRIMA FATTI VALUTARE DAL MEDICO" bg="#fff" size={36} rot={1} />
       </>
     );
   },
