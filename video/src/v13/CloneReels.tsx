@@ -21,16 +21,16 @@ import q3 from '../clone/c3_impiegato_cues.json';
 import q4 from '../clone/c4_pancia_cues.json';
 import q6 from '../clone/c6_cinque_anni_cues.json';
 
-type W3 = [number, number, string];
-type Data = {dur: number; segs: {t0: number; t1: number; text: string; words: W3[]}[]};
-type Cue = {t: number; k: string};
-type Sc = React.FC<{a: number; b: number}>;
+export type W3 = [number, number, string];
+export type Data = {dur: number; segs: {t0: number; t1: number; text: string; words: W3[]}[]};
+export type Cue = {t: number; k: string};
+export type Sc = React.FC<{a: number; b: number}>;
 const norm = (w: string) => w.toLowerCase().replace(/[^a-zàèéìòù0-9]/g, '');
 
 /** parole corrette (errori di trascrizione) e unione di "l" + "'età" */
-const FIX: Record<string, string> = {spalli: 'spalle', Li: 'Lì', welfare: ''};
+const FIX: Record<string, string> = {spalli: 'spalle', Li: 'Lì', welfare: '', fonti: '', Riesvegliare: 'Risvegliare'};
 type Seq = [string[], string[]];
-const wordsOf = (d: Data, seq: Seq[] = []) => {
+export const wordsOf = (d: Data, seq: Seq[] = []) => {
   let out: W3[] = [];
   d.segs.forEach((s) =>
     s.words.forEach(([a, b, w]) => {
@@ -57,7 +57,7 @@ const wordsOf = (d: Data, seq: Seq[] = []) => {
   return out;
 };
 /** tempo d'inizio della frase (prima occorrenza dopo `after`) */
-const finder = (W: W3[]) => (phrase: string, after = 0) => {
+export const finder = (W: W3[]) => (phrase: string, after = 0) => {
   const p = phrase.split(' ').map(norm);
   for (let i = 0; i < W.length; i++) {
     if (W[i][0] < after) continue;
@@ -93,7 +93,7 @@ const Pip: React.FC<{src: string; W: W3[]; ctaAt: number}> = ({src, W, ctaAt}) =
 };
 
 /* ------------------------------------------------------------------ sottotitoli a destra del riquadro */
-const KEY = /^(schiena|età|corpo|mattino|sedute|settimana|carichi|giornata|programma|studio|online|glutei|gluteo|errore|bacino|costole|mento|piedi|tibia|fretta|leve|varianti|caso|programma|voglia|riserva|scelte|rigidità|addominali|grasso|strategia|crunch|deficit|forza|proteine|passi|piano|controllo|forma|scenario|tempo|agenda|ANALISI)/i;
+const KEY = /^(alluce|l'alluce|piede|muscoli|osso|medico|caviglia|polpaccio|peso|nudi|schiena|età|corpo|mattino|sedute|settimana|carichi|giornata|programma|studio|online|glutei|gluteo|errore|bacino|costole|mento|piedi|tibia|fretta|leve|varianti|caso|programma|voglia|riserva|scelte|rigidità|addominali|grasso|strategia|crunch|deficit|forza|proteine|passi|piano|controllo|forma|scenario|tempo|agenda|ANALISI)/i;
 const chunk = (W: W3[], end: number) => {
   const out: {t0: number; t1: number; w: W3[]}[] = [];
   let cur: W3[] = [];
@@ -136,7 +136,7 @@ const Shade: React.FC = () => <div style={{position: 'absolute', left: 0, right:
 const TT: Tr['type'][] = ['wipeR', 'iris', 'wipeL', 'stripes', 'wipeU', 'iris', 'wipeR', 'wipeL', 'stripes'];
 const TCOL = [C.blue, C.ink, C.red, C.ink, C.blue, C.ink, C.blue, C.ink, C.blue];
 
-const CloneShell: React.FC<{data: Data; cues: Cue[]; scenes: Sc[]; src: string; audio: string; W: W3[]}> = ({data, cues, scenes, src, audio, W}) => {
+export const CloneShell: React.FC<{data: Data; cues: Cue[]; scenes: Sc[]; src: string; audio: string; W: W3[]}> = ({data, cues, scenes, src, audio, W}) => {
   const END = data.dur;
   const trans: Tr[] = cues.slice(1).map((c, i) => ({t: c.t, type: TT[i % TT.length], color: TCOL[i % TCOL.length]}));
   return (

@@ -21,12 +21,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import make_audio as M  # noqa: E402
 
-M.TOTAL = int(60 * M.SR)  # reel lungo (~60 s)
+ROOT = os.path.join(HERE, '..')
+K = sys.argv[1]
+# durata del mix: almeno 60 s, o quanto il parlato del clone (+ coda)
+M.TOTAL = int(max(60.0, json.load(open(os.path.join(ROOT, 'src', 'clone', f'{K}.json')))['dur'] + 0.5) * M.SR)
 M.automation.__defaults__ = (M.TOTAL,)
 
 SR, TOTAL = M.SR, M.TOTAL
-ROOT = os.path.join(HERE, '..')
-K = sys.argv[1]
 CUES = json.load(open(os.path.join(ROOT, 'src', 'clone', f'{K}_cues.json')))
 DUR = json.load(open(os.path.join(ROOT, 'src', 'clone', f'{K}.json')))['dur']
 G = 0.0
