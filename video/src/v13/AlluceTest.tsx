@@ -1,7 +1,7 @@
 /** Reel Gennaio 2027 · "Riesci a staccare l'alluce?" — video reale di Riccardo (separatori + elastico),
  *  voce clonata fuori campo, testi animati, frecce sugli alluci, sottotitoli e CTA ANALISI. */
 import React from 'react';
-import {AbsoluteFill, Audio, OffthreadVideo, staticFile} from 'remotion';
+import {AbsoluteFill, Audio, OffthreadVideo, Sequence, staticFile} from 'remotion';
 import {C, E, FONT, OUT, mix, prog, useT} from '../brand';
 import {cardStyle, Grain, Show} from '../ui';
 import {Transitions, Tr} from '../Transitions';
@@ -17,8 +17,11 @@ const Q = cues as Cue[];
 const W = wordsOf(D);
 const f = finder(W);
 const END = D.dur;
-const RAW = 16.6; // durata del girato
-const RATE = Math.min(1, Math.max(0.5, RAW / (END + 0.2)));
+const RAW = 16.5; // durata del girato
+/* il girato viene usato due volte: riparte al cambio scena della frase 5 (coperto dalla transizione) */
+const CUT = Q[4].t;
+const RATE1 = Math.min(1, RAW / (CUT + 0.3));
+const RATE2 = Math.min(1, RAW / (END - CUT + 0.6));
 
 /* zoom del girato per ogni frase (centro sugli alluci) */
 const ZOOM = [1.0, 1.12, 1.25, 1.35, 1.18, 1.08, 1.0];
@@ -38,7 +41,12 @@ const Footage: React.FC = () => {
   return (
     <AbsoluteFill style={{background: '#0b0b0b'}}>
       <AbsoluteFill style={{transform: `scale(${z})`, transformOrigin: `${CX}px ${CY}px`}}>
-        <OffthreadVideo src={staticFile('clone/g2_alluce_test_raw.mp4')} muted playbackRate={RATE} style={{width: 1080, height: 1920}} />
+        <Sequence durationInFrames={Math.round(CUT * 30) + 6}>
+          <OffthreadVideo src={staticFile('clone/g2_alluce_test_raw.mp4')} muted playbackRate={RATE1} style={{width: 1080, height: 1920}} />
+        </Sequence>
+        <Sequence from={Math.round(CUT * 30) + 6}>
+          <OffthreadVideo src={staticFile('clone/g2_alluce_test_raw.mp4')} muted playbackRate={RATE2} style={{width: 1080, height: 1920}} />
+        </Sequence>
       </AbsoluteFill>
       {/* velo scuro in alto per i testi */}
       <AbsoluteFill style={{background: 'linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,.25) 38%, rgba(0,0,0,0) 50%)'}} />
@@ -138,9 +146,9 @@ const Inset: React.FC<{t0: number; mus: number}> = ({t0, mus}) => {
   const t = useT();
   const p = prog(t, t0, t0 + 0.35, E.back);
   return (
-    <div style={{position: 'absolute', left: 640, top: 250, width: 380, height: 450, transform: `scale(${p}) rotate(2deg)`, ...cardStyle('#F6F0E6', 10), overflow: 'hidden'}}>
-      <svg width={380} height={450} viewBox="0 0 380 450">
-        <FootTop x={190} y={238} s={0.43} valgus={1} muscles={mus} inflam={0.4} pulse={footPulse(t)} />
+    <div style={{position: 'absolute', left: 650, top: 200, width: 360, height: 400, transform: `scale(${p}) rotate(2deg)`, ...cardStyle('#F6F0E6', 10), overflow: 'hidden'}}>
+      <svg width={360} height={400} viewBox="0 0 360 400">
+        <FootTop x={180} y={210} s={0.39} valgus={1} muscles={mus} inflam={0.4} pulse={footPulse(t)} />
       </svg>
     </div>
   );
@@ -191,13 +199,31 @@ const S: Sc[] = [
   ({a}) => {
     const t = useT();
     const z = zAt(t);
-    const sep = toScreen([230, 1090], z);
-    const band = toScreen([500, 1030], z);
+    const sep = toScreen([215, 1080], z);
+    const band = toScreen([470, 1040], z);
+    const sAt = f('separatori', a);
+    const eAt = f('elastico', a);
+    const lead = (from: [number, number], to: [number, number], t0: number) => {
+      const p = prog(t, t0, t0 + 0.35);
+      if (t < t0) return null;
+      const x = mix(from[0], to[0], p);
+      const y = mix(from[1], to[1], p);
+      return (
+        <g>
+          <line x1={from[0]} y1={from[1]} x2={x} y2={y} stroke="#fff" strokeWidth={7} strokeLinecap="round" />
+          <circle cx={x} cy={y} r={16 * p} fill={C.blue} stroke="#fff" strokeWidth={5} />
+        </g>
+      );
+    };
     return (
       <>
         <BigSign t0={a + 0.05} top={150} size={56} bg="#fff">COSA TI SERVE</BigSign>
-        <Tag t0={f('separatori', a)} at={[270, 420]} to={sep} text="SEPARATORI" bg={C.blue} fg="#fff" size={44} />
-        <Tag t0={f('elastico', a)} at={[790, 520]} to={band} text="ELASTICO" bg="#fff" size={44} rot={2} />
+        <svg width={1080} height={1920} style={{position: 'absolute', left: 0, top: 0}}>
+          {lead([250, 470], sep, sAt)}
+          {lead([800, 560], band, eAt)}
+        </svg>
+        <Tag t0={sAt} at={[250, 440]} text="SEPARATORI" bg={C.blue} fg="#fff" size={44} />
+        <Tag t0={eAt} at={[800, 540]} text="ELASTICO" bg="#fff" size={44} rot={2} />
       </>
     );
   },
