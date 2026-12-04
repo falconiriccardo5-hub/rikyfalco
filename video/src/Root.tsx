@@ -24,6 +24,7 @@ import {SquatTest} from './v3d/SquatTest';
 import {FootTest} from './v13/FootTest';
 import {CloneG1, CLONE27_DUR} from './v13/Clone2027';
 import {AlluceTest, ALLUCE_TEST_DUR} from './v13/AlluceTest';
+import {Squat50, SQUAT50_DUR} from './v13/Squat50';
 import {GirlTest} from './v13/Test';
 import {CarouselSlide, SW, SH} from './carousel/Slides';
 import {Mese2Slide, SW2, SH2} from './carousel/Mese2';
@@ -58,6 +59,7 @@ export const Root: React.FC = () => (
   <Composition id="Cast2" component={Cast} durationInFrames={1} fps={30} width={1080} height={1920} defaultProps={{view: 2}} />
   <Composition id="CloneG1" component={CloneG1} durationInFrames={CLONE27_DUR.g1} fps={30} width={VW} height={VH} />
   <Composition id="AlluceTest" component={AlluceTest} durationInFrames={ALLUCE_TEST_DUR} fps={30} width={VW} height={VH} />
+  <Composition id="Squat50" component={Squat50} durationInFrames={SQUAT50_DUR} fps={30} width={VW} height={VH} />
   <Composition id="FootTest" component={FootTest} durationInFrames={1} fps={30} width={1080} height={1920} />
   <Composition id="SquatTest" component={SquatTest} durationInFrames={1} fps={30} width={1920} height={1080} />
   <Composition id="Video20" component={Video20} durationInFrames={DURATION20} fps={30} width={1080} height={1920} />

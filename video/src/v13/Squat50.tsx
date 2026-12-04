@@ -147,11 +147,11 @@ const SC: DynScene[] = [
             <path d="M 600 120 L 700 120 L 600 260 Z" fill="#fff" opacity={0.5} />
             <g clipPath="url(#mir)">
               <clipPath id="mir"><rect x={568} y={78} width={364} height={744} rx={24} /></clipPath>
-              <ManAt pose={standPose(t, {smile: -0.4})} x={950} y={40} s={0.88} flip />
+              <ManAt pose={standPose(t, {smile: -0.4})} x={950} y={180} s={0.74} flip />
             </g>
-            <ManAt pose={standPose(t, {smile: -0.4})} x={250} y={60} s={0.88} />
+            <ManAt pose={standPose(t, {smile: -0.4})} x={260} y={180} s={0.74} />
           </svg>
-          <Thought t0={thinkAt} x={330} y={150} text="«SONO SEMPRE UGUALE»" w={560} />
+          <Thought t0={thinkAt} x={290} y={110} text="«SONO SEMPRE UGUALE»" w={480} />
         </AbsoluteFill>
       );
     },
@@ -182,11 +182,11 @@ const SC: DynScene[] = [
       return (
         <Paper>
           <Calendar t0={a + 0.1} top={130} />
-          <Tag t0={eveAt} at={[300, 760]} text="DOPO IL LAVORO" bg={C.ink} fg="#fff" size={44} />
-          <Tag t0={eveAt + 0.3} at={[760, 760]} text="🕖 19:00" bg="#fff" size={48} rot={3} />
           <svg width={1080} height={1920} style={{position: 'absolute', left: 0, top: 0}}>
-            <ManAt pose={standPose(t, {smile: 0.6})} x={560} y={760} s={0.52} />
+            <ManAt pose={standPose(t, {smile: 0.6})} x={600} y={740} s={0.62} />
           </svg>
+          <Tag t0={eveAt} at={[330, 880]} text="DOPO IL LAVORO" bg={C.ink} fg="#fff" size={44} />
+          <Tag t0={eveAt + 0.3} at={[330, 1000]} text="ORE 19:00" bg="#fff" size={46} rot={3} />
         </Paper>
       );
     },
@@ -220,9 +220,9 @@ const SC: DynScene[] = [
             <rect width={1080} height={820} fill="#F6F0E6" />
             <rect y={740} width={1080} height={80} fill="#B98A5E" />
             <rect y={820} width={1080} height={140} fill="#3A3D42" />
-            <ManAt pose={airSquatPose(t, t < repAt ? 0 : repH(t, repAt, per * (hard ? 1.6 : 1), 0, hard ? 0.75 : 1), {sweat: hard, puff: hard, smile: hard ? -0.6 : 0.3})} x={300} y={60} s={0.88} />
+            <ManAt pose={airSquatPose(t, t < repAt ? 0 : repH(t, repAt, per * (hard ? 1.6 : 1), 0, hard ? 0.75 : 1), {sweat: hard, puff: hard, smile: hard ? -0.6 : 0.3})} x={250} y={185} s={0.72} />
           </svg>
-          <BigSign t0={a + 0.05} top={40} size={70} bg={C.ink}>SERA 1</BigSign>
+          <BigSign t0={a + 0.05} top={30} size={64} bg={C.ink}>SERA 1</BigSign>
           <Reps t0={repAt} n={8} per={per} x={830} y={420} hardFrom={7} />
           <Tag t0={f('fatica', a)} at={[830, 640]} text="CHE FATICA…" bg={C.red} fg="#fff" size={44} />
           <Tag t0={repAt} at={[830, 210]} text="CORPO LIBERO" bg="#fff" size={36} />
@@ -251,7 +251,7 @@ const SC: DynScene[] = [
       if (layer === 'fg') return null;
       const k = sq(t, a + 0.3, 2.4);
       const depthAt = f('profondità', a);
-      const kgAt = f('50', a);
+      const kgAt = f('cinquanta', a);
       return (
         <AbsoluteFill>
           <Room floor={1180} window={false}>
