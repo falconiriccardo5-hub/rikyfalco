@@ -53,10 +53,12 @@ export type ManPose = {
   legK?: number; // proporzione gambe (leve)
   torsoK?: number;
   neck?: number; // 0..1 alone rosso collo/spalle
+  bar?: number; // 0..1 bilanciere sulle spalle (dimensione del disco)
+  barLabel?: string; // scritta sul disco (es. "50")
 };
 
 /** l'impiegato visto di profilo, rivolto a destra. Piedi a terra ~ y 880 nelle coordinate locali. */
-export const Man: React.FC<ManPose> = ({hip, footA, footB, handA, handB, lean = 0, hunch = 0, belly = 0, gray = 0, pain = 0, sweat = 0, puff = 0, smile = 0.4, phase = 0, kb, legK = 1, torsoK = 1, neck = 0}) => {
+export const Man: React.FC<ManPose> = ({hip, footA, footB, handA, handB, lean = 0, hunch = 0, belly = 0, gray = 0, pain = 0, sweat = 0, puff = 0, smile = 0.4, phase = 0, kb, legK = 1, torsoK = 1, neck = 0, bar = 0, barLabel}) => {
   const TH = 200 * legK;
   const SH = 196 * legK;
   const ang = ((lean + hunch * 26) * Math.PI) / 180;
@@ -155,6 +157,22 @@ export const Man: React.FC<ManPose> = ({hip, footA, footB, handA, handB, lean = 
           <circle r={46} fill="#E3B23C" stroke={C.ink} strokeWidth={OUT} />
         </g>
       )}
+      {bar > 0 && (() => {
+        const bp = add(add(sh, n, -26), u, -8);
+        const r = 44 + 44 * bar;
+        return (
+          <g>
+            <circle cx={bp[0]} cy={bp[1]} r={r} fill="#2A2D33" stroke={C.ink} strokeWidth={OUT} />
+            <circle cx={bp[0]} cy={bp[1]} r={r * 0.72} fill="none" stroke="#4A4F58" strokeWidth={6} />
+            <circle cx={bp[0]} cy={bp[1]} r={13} fill="#C9CED6" stroke={C.ink} strokeWidth={4} />
+            {barLabel && (
+              <text x={bp[0]} y={bp[1] - r * 0.38} textAnchor="middle" fontFamily="Inter, Arial" fontWeight={900} fontSize={r * 0.42} fill="#fff">
+                {barLabel}
+              </text>
+            )}
+          </g>
+        );
+      })()}
       {/* sudore */}
       {sweat > 0 &&
         [0, 1, 2].map((i) => {
@@ -194,6 +212,28 @@ export const squatPose = (t: number, sq: number, extra: Partial<ManPose> = {}): 
   const hip: Pt = [200 - 110 * sq, 500 + 210 * sq];
   return {hip, footA: [180, FY], footB: [210, FY], lean: 38 * sq, kb: true, handA: [hip[0] + 150 + 30 * sq, hip[1] - 150 + 40 * sq], handB: [hip[0] + 150 + 30 * sq, hip[1] - 150 + 40 * sq], phase: t, ...extra};
 };
+/** posizione del bilanciere sulle spalle per una data posa (stessa geometria di Man) */
+const barPos = (hip: Pt, lean: number): Pt => {
+  const ang = (lean * Math.PI) / 180;
+  const u: Pt = [Math.sin(ang), -Math.cos(ang)];
+  const n: Pt = [Math.cos(ang), Math.sin(ang)];
+  return add(add(add(hip, u, 250), n, -26), u, -8);
+};
+/** squat col bilanciere: sq 0 in piedi · 1 in basso */
+export const barSquatPose = (t: number, sq: number, extra: Partial<ManPose> = {}): ManPose => {
+  const hip: Pt = [200 - 115 * sq, 500 + 215 * sq];
+  const lean = 6 + 34 * sq;
+  const bp = barPos(hip, lean);
+  return {hip, footA: [180, FY], footB: [210, FY], lean, bar: 1, handA: add(bp, [1, 0], 40), handB: add(bp, [1, 0], 52), phase: t, ...extra};
+};
+/** squat a corpo libero, braccia in avanti */
+export const airSquatPose = (t: number, sq: number, extra: Partial<ManPose> = {}): ManPose => {
+  const hip: Pt = [200 - 110 * sq, 500 + 210 * sq];
+  const lean = 4 + 36 * sq;
+  const ang = (lean * Math.PI) / 180;
+  const sh = add(hip, [Math.sin(ang), -Math.cos(ang)], 250);
+  return {hip, footA: [180, FY], footB: [210, FY], lean, handA: [sh[0] + 220, sh[1] + 10], handB: [sh[0] + 232, sh[1] + 16], phase: t, ...extra};
+};
 export const sitPose = (t: number, extra: Partial<ManPose> = {}): ManPose => ({
   hip: [170, 640],
   footA: [380, FY],
@@ -206,7 +246,7 @@ export const sitPose = (t: number, extra: Partial<ManPose> = {}): ManPose => ({
 });
 
 /* ------------------------------------------------------------------ scene di sfondo */
-const Wall: React.FC<{w?: number; floor?: number; window?: boolean; sky?: number}> = ({w = 1080, floor = 1000, window = true, sky = 0}) => (
+export const Wall: React.FC<{w?: number; floor?: number; window?: boolean; sky?: number}> = ({w = 1080, floor = 1000, window = true, sky = 0}) => (
   <g>
     <rect x={0} y={0} width={w} height={floor} fill="#F6F0E6" />
     {window && (
@@ -225,14 +265,14 @@ const Wall: React.FC<{w?: number; floor?: number; window?: boolean; sky?: number
   </g>
 );
 
-const Year: React.FC<{y: number; x?: number; top?: number; col?: string; label?: string}> = ({y, x = 760, top = 230, col = C.ink, label}) => (
+export const Year: React.FC<{y: number; x?: number; top?: number; col?: string; label?: string}> = ({y, x = 760, top = 230, col = C.ink, label}) => (
   <div style={{position: 'absolute', left: x, top, transform: 'translateX(-50%)', textAlign: 'center'}}>
     <div style={{fontFamily: FONT, fontWeight: 900, fontSize: 132, color: col, letterSpacing: -4, lineHeight: 1, background: '#fff', border: `${OUT}px solid ${C.ink}`, borderRadius: 26, padding: '6px 26px', boxShadow: `8px 8px 0 ${C.ink}`}}>{y}</div>
     {label && <div style={{marginTop: 14, display: 'inline-block', fontFamily: FONT, fontWeight: 900, fontSize: 36, color: '#fff', background: col, borderRadius: 12, padding: '6px 16px'}}>{label}</div>}
   </div>
 );
 
-const SvgFull: React.FC<{children: React.ReactNode}> = ({children}) => (
+export const SvgFull: React.FC<{children: React.ReactNode}> = ({children}) => (
   <svg width={1080} height={1920} viewBox="0 0 1080 1920" style={{position: 'absolute', left: 0, top: 0}}>
     {children}
   </svg>
@@ -537,7 +577,7 @@ export const mixPose = (A: ManPose, B: ManPose, k: number): ManPose => ({
   lean: mix(A.lean ?? 0, B.lean ?? 0, k),
 });
 
-const WallClock: React.FC<{x: number; y: number; h: number; r?: number}> = ({x, y, h, r = 70}) => (
+export const WallClock: React.FC<{x: number; y: number; h: number; r?: number}> = ({x, y, h, r = 70}) => (
   <g transform={`translate(${x},${y})`}>
     <circle r={r} fill="#fff" stroke="#8A5A33" strokeWidth={12} />
     {Array.from({length: 12}).map((_, i) => (
