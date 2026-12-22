@@ -12,7 +12,12 @@ Riferimenti in `video/refs/` (fronte · tre quarti · profilo · retro, versioni
 5. `05-studio-rf-coaching.webp` — **lo studio personal**: parete crema/beige, zoccolo petrolio con battiscopa in legno, finestra grande con cielo e alberi, quadro "RF COACHING" con manubrio viola, orologio da parete in legno, rastrelliera manubri esagonali con tappi colorati, kettlebell giallo e petrolio, tappetini arrotolati (verde/viola) in cassetta di legno, listelli verticali in legno, specchio, panca regolabile blu, pianta, pavimento in piastrelle gommate scure, tappetino corallo.
 
 ## Stile dei video (REGOLA, aggiornata)
-- Per i nuovi reel usare **sempre lo stile dei video delle 4 settimane** (Video 12–19, `video/src/v13/`):
+- **Dal 22/12/2026 lo stile standard dei nuovi reel è "concetti in movimento" (`video/src/v15/`, vedi Produzione)**: approvato da Riccardo ("È stupendo!") con il suo sound design.
+- **Ogni reel deve variare qualcosa** (richiesta di Riccardo: "cerca sempre di variare qualcosa in ogni reel, per non averli tutti uguali"): ambiente, colori, movimento di camera, tipo di transizione e famiglia di suoni.
+  Prima di iniziare scegliere un'identità diversa dagli ultimi reel. Già usate: Borsa = foglio bianco, camera che viaggia; Marta = di casa, notte che diventa giorno (orologio, legno, pentola);
+  Squat = laboratorio, carta millimetrata, laser sulle ginocchia, camera solo in verticale; Cugino = fumetto, viola pieno, nuvolette, timbri, cambio di vignetta con taglio storto.
+  Restano fissi: colori del brand, font, clone scontornato, regola "la transizione nasce dalla parola".
+- Stile precedente (solo se richiesto): **stile dei video delle 4 settimane** (Video 12–19, `video/src/v13/`):
   studio 2D bianco a puntini con zoccolo viola (`Room`/`World` in `src/v13/kit.tsx`), la ragazza `GirlSide` (`src/v13/Girl.tsx`),
   Riccardo `Riky` (`src/Riky.tsx`), componenti `Headline`, `StepCard`, `Tag`, `KeywordCTA`, `Handle`, `Captions`.
 - NON usare i personaggi ritagliati/vettorializzati dalle tavole (`src/toon/`, `src/v3d/`): restano solo come archivio.
@@ -65,11 +70,13 @@ Non inventare testimonianze, risultati di clienti, prezzi o collaborazioni.
   oggetti 3D da Blender (`tools/blender/props.py` → `public/props`), effetti in C++ (`tools/cpp/fx.cpp` → `public/fx`), movimenti con GSAP (`gs.ts`: `gp`, `useTimeline`).
   Sottotitoli: `tools/transcribe_words.py` poi `tools/align_script.py` (parole esatte del copione). Suoni degli oggetti: `src/clone/<id>_sfx.json`.
   Controllo veloce dei fotogrammi: `node stills_multi.mjs Comp:sec,sec …`.
-- Stile "concetti in movimento" (`video/src/v15/`, esempio `E1Borsa`, **in prova dal 22/12/2026: diventa la regola solo se Riccardo lo approva**):
+- Stile "concetti in movimento" (`video/src/v15/`, esempio `E1Borsa`; altri: `E2Marta`, `E3Squat`, `E4Cugino`):
   foglio bianco su cui viaggia la camera (`Stage`/`Scene`/`L`), clone scontornato (`Clone`), donna e oggetti realistici AI scontornati con ombra lunga (`Cut`),
   parole giganti in Anton che sfumano (`Big`), frasi sui tempi della voce (`Say`), cifre che rotolano (`Roll`), foto con etichetta di vetro (`Glass`).
   Regola: ogni transizione nasce dalla parola detta (dopo = la parola si allunga, porta = lo schermo si apre), mai transizioni generiche a ciclo.
   Immagini: HeyGen `create_image` (gpt-image-2.6, fondo bianco, stessa donna come riferimento). Ritagli: `tools/scontorna_immagine.py`, `tools/scontorna_clone.py`.
+  Esercizi: clip vere da HeyGen Video 1 (`image_to_video`, 8 crediti per 5 s) partendo da due pose allineate, poi scontornate in fotogrammi webp; le linee laser seguono le ginocchia misurate (tabelle `KOK`/`KNO` in `E3Squat`).
+  `scontorna_clone.py` accetta `CROP`, `RID`, `FPS`; `scontorna_immagine.py` ha l'opzione `intero` per le pose allineate. In `Big` il colore va scritto a 6 cifre (`#FFFFFF`, non `#fff`).
   Suono (dal 22/12/2026, chiesto da Riccardo sul modello di due reel di riferimento): `audio/sound_design.py <id> <id_voce>` con `src/clone/<id>_suoni.json`
   (esempio di copione: `audio/copione_ed_borsa.py`). Effetti REGISTRATI, non sintetici: rumori veri degli oggetti (timbro, passi, porta, forbici) da Higgsfield `search_sound_effects`,
   whoosh/pop/colpi da HeyGen `search_audio_sounds`. Ogni parola o elemento che appare ha il suo suono, sul fotogramma esatto; bassi sui colpi importanti, un attimo di vuoto prima dell'impatto,

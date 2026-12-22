@@ -51,7 +51,7 @@ for e in spec['suoni']:
     if 'dur' in e: x = x[:int(e['dur'] * SR)]
     en = env(x); pk = en.max()
     if not e.get('inizio'):  # l'attacco: dove si sente il colpo
-        aria = name in ('whoosh', 'whoosh2', 'whdown', 'slice', 'swish', 'flick', 'riser', 'rewind', 'page', 'whip', 'whthud', 'es_lama', 'es_invio', 'es_porta')
+        aria = e.get('aria') or name in ('whoosh', 'whoosh2', 'whdown', 'slice', 'swish', 'flick', 'riser', 'rewind', 'page', 'whip', 'whthud', 'es_lama', 'es_invio', 'es_porta')
         hit = int(np.argmax(en > pk * (.7 if aria else .3)))  # i colpi contano dall'attacco, i soffi dal culmine
     else: hit = 0
     fi, fo = int(e.get('in', .002) * SR), int(e.get('out', .03) * SR); fi, fo = min(fi, len(x) // 2), min(fo, len(x) // 2)

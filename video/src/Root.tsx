@@ -25,6 +25,9 @@ import {N2Squat, N2_DUR} from './v14/N2Squat';
 import {N3Cugino, N3_DUR} from './v14/N3Cugino';
 import {N4Borsa, N4_DUR} from './v14/N4Borsa';
 import {E1Borsa, E1_DUR} from './v15/E1Borsa';
+import {E2Marta, E2_DUR} from './v15/E2Marta';
+import {E3Squat, E3_DUR} from './v15/E3Squat';
+import {E4Cugino, E4_DUR} from './v15/E4Cugino';
 import {PersonTest} from './v14/Test';
 import {SquatTest} from './v3d/SquatTest';
 import {FootTest} from './v13/FootTest';
@@ -71,6 +74,9 @@ export const Root: React.FC = () => (
   <Composition id="N3Cugino" component={N3Cugino} durationInFrames={N3_DUR} fps={30} width={VW} height={VH} />
   <Composition id="N4Borsa" component={N4Borsa} durationInFrames={N4_DUR} fps={30} width={VW} height={VH} />
   <Composition id="E1Borsa" component={E1Borsa} durationInFrames={E1_DUR} fps={30} width={VW} height={VH} />
+  <Composition id="E2Marta" component={E2Marta} durationInFrames={E2_DUR} fps={30} width={VW} height={VH} />
+  <Composition id="E3Squat" component={E3Squat} durationInFrames={E3_DUR} fps={30} width={VW} height={VH} />
+  <Composition id="E4Cugino" component={E4Cugino} durationInFrames={E4_DUR} fps={30} width={VW} height={VH} />
   <Composition id="PersonTest" component={PersonTest} durationInFrames={1} fps={30} width={1080} height={1920} />
   <Composition id="FootTest" component={FootTest} durationInFrames={1} fps={30} width={1080} height={1920} />
   <Composition id="SquatTest" component={SquatTest} durationInFrames={1} fps={30} width={1920} height={1080} />

@@ -1,4 +1,5 @@
 # Scontorno di un'immagine + ombra lunga diagonale. Uso: scontorna_immagine.py birefnet.onnx in.png out.webp [larghezza_max] [bianco]
+# 'intero': non rifila i bordi (pose della stessa persona da sovrapporre)
 # 'bianco': tiene anche gli oggetti (es. il divano) togliendo solo il fondo bianco collegato ai bordi
 import sys, numpy as np, onnxruntime as ort
 from PIL import Image, ImageFilter
@@ -31,7 +32,9 @@ sh = np.asarray(Image.fromarray((sh * 255).astype(np.uint8)).filter(ImageFilter.
 C = np.zeros((*A.shape, 3), np.float32); C[:H, :W] = rgb
 al = A + sh * (1 - A); col = (C * A[..., None] + np.array([0.10, 0.06, 0.22]) * (sh * (1 - A))[..., None]) / np.maximum(al[..., None], 1e-4)
 r = Image.fromarray((np.dstack([col, al]).clip(0, 1) * 255).astype(np.uint8), 'RGBA')
-ys, xs = np.where(al > 0.02); b = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1); r = r.crop(b)
+ys, xs = np.where(al > 0.02); b = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
+if 'intero' in sys.argv: b = (0, 0, r.width, r.height)  # quadro intero: pose diverse restano allineate
+r = r.crop(b)
 ys2, xs2 = np.where(a > 0.5)
 if r.width > mw: r = r.resize((mw, round(r.height * mw / r.width)), Image.LANCZOS)
 k = r.width / (b[2] - b[0]); r.save(out, quality=92, method=5)

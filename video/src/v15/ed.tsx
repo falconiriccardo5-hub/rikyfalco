@@ -10,6 +10,7 @@ import {gp} from '../v14/gs';
 export const V = {violet: '#6D3BD2', night: '#170C33', ink: '#111111', paper: '#FCFBFE', soft: '#E3D8FB', red: '#E5484D', white: '#FFFFFF'};
 export const BIG = "'Anton', 'Inter', sans-serif";
 export const TXT = "'Inter', 'Helvetica Neue', Arial, sans-serif";
+export const THINK = "'Playfair', Georgia, serif"; // pensieri a voce bassa
 export const useT = () => useCurrentFrame() / useVideoConfig().fps;
 export const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
 export const mix = (a: string, b: string, p: number) => {
@@ -23,6 +24,7 @@ export const bump = (t: number, c: number, w: number) => Math.exp(-(((t - c) / w
 export const Fonts: React.FC = () => (
   <style>{`
     @font-face{font-family:'Anton';font-weight:400;src:url(${staticFile('fonts/Anton.woff2')}) format('woff2');}
+    @font-face{font-family:'Playfair';font-weight:400;font-style:italic;src:url(${staticFile('fonts/Playfair-400i.woff2')}) format('woff2');}
     @font-face{font-family:'Inter';font-weight:900;src:url(${staticFile('fonts/Inter-Black.otf')});}
     @font-face{font-family:'Inter';font-weight:800;src:url(${staticFile('fonts/Inter-ExtraBold.otf')});}
     @font-face{font-family:'Inter';font-weight:700;src:url(${staticFile('fonts/Inter-Bold.otf')});}
@@ -30,14 +32,14 @@ export const Fonts: React.FC = () => (
 );
 
 /* ---------- camera ---------- */
-export type CamKey = {t: number; dur: number; x: number; y: number; ease?: string};
+export type CamKey = {t: number; dur: number; x: number; y: number; ease?: string; s?: number; r?: number}; // s = zoom, r = gradi
 export const camAt = (keys: CamKey[], t: number) => {
-  let {x, y} = keys[0];
+  let {x, y, s = 1, r = 0} = keys[0];
   for (const k of keys.slice(1)) {
     const p = gp(t, k.t, k.dur, k.ease ?? 'expo.inOut');
-    x = lerp(x, k.x, p); y = lerp(y, k.y, p);
+    x = lerp(x, k.x, p); y = lerp(y, k.y, p); s = lerp(s, k.s ?? 1, p); r = lerp(r, k.r ?? 0, p);
   }
-  return {x, y};
+  return {x, y, s, r};
 };
 type Ctx = {cam: {x: number; y: number}; dx: number; dy: number};
 const SceneCtx = createContext<Ctx>({cam: {x: 0, y: 0}, dx: 0, dy: 0});
@@ -46,13 +48,14 @@ const SceneCtx = createContext<Ctx>({cam: {x: 0, y: 0}, dx: 0, dy: 0});
 export const Stage: React.FC<{keys: CamKey[]; shakes?: [number, number][]; warps?: [number, number][]; bg?: string; children: React.ReactNode}> = ({keys, shakes = [], warps = [], bg = V.paper, children}) => {
   const t = useT();
   const c = camAt(keys, t), q = camAt(keys, t - 1 / 30);
-  let sx = 0, sy = 0;
+  let sx = 0, sy = 0, env = 0; // env: un filo di zoom mentre trema, così i bordi non si scoprono
   for (const [t0, a] of shakes) if (t >= t0 && t < t0 + 0.6) {
-    const d = Math.exp(-(t - t0) * 8) * a;
+    const d = Math.exp(-(t - t0) * 8) * a; env = Math.max(env, d);
     sx += Math.sin((t - t0) * 71) * d; sy += Math.cos((t - t0) * 93) * d;
   }
   const cam = {x: c.x + sx, y: c.y + sy};
   const bx = Math.min(70, Math.abs(c.x - q.x) * 0.24), by = Math.min(70, Math.abs(c.y - q.y) * 0.24);
+  const zb = Math.min(16, Math.abs(c.s / q.s - 1) * 34);
   const blur = bx + by > 1.2;
   const w = warps.reduce((m, [t0, a]) => Math.max(m, bump(t, t0, 0.09) * a), 0);
   return (
@@ -66,7 +69,9 @@ export const Stage: React.FC<{keys: CamKey[]; shakes?: [number, number][]; warps
       </svg>
       <AbsoluteFill style={{filter: blur ? 'url(#edmb)' : undefined, background: bg}}>
         <AbsoluteFill style={{filter: w > 16 ? 'url(#edwarp)' : undefined}}>
-          <SceneCtx.Provider value={{cam, dx: 0, dy: 0}}>{children}</SceneCtx.Provider>
+          <AbsoluteFill style={{transform: c.s !== 1 || c.r !== 0 || env > 0.3 ? `scale(${c.s * (1 + env / 480)}) rotate(${c.r}deg)` : undefined, filter: zb > 1 ? `blur(${zb}px)` : undefined}}>
+            <SceneCtx.Provider value={{cam, dx: 0, dy: 0}}>{children}</SceneCtx.Provider>
+          </AbsoluteFill>
         </AbsoluteFill>
       </AbsoluteFill>
     </AbsoluteFill>
@@ -229,3 +234,16 @@ export const Glass: React.FC<{n: string; ws: Wd[]; y: number; at: number; size?:
     </div>
   );
 };
+
+/** visibile solo tra a e b, con uscita rapida (il testo della frase prima non resta mai sotto quello nuovo) */
+export const Vis: React.FC<{a: number; b: number; out?: number; children: React.ReactNode; style?: React.CSSProperties}> = ({a, b, out = 0.14, children, style}) => {
+  const t = useT();
+  if (t < a || t >= b) return null;
+  const q = gp(t, b - out, out, 'power2.in');
+  return <div style={{position: 'absolute', inset: 0, opacity: 1 - q, transform: q > 0 ? `translateY(${-q * 40}px)` : undefined, ...style}}>{children}</div>;
+};
+/** blocco assoluto */
+export const Box: React.FC<{x: number; y: number; w: number; h?: number; tr?: string; o?: number; origin?: string; style?: React.CSSProperties; children?: React.ReactNode}> = ({x, y, w, h, tr, o = 1, origin, style, children}) => (
+  <div style={{position: 'absolute', left: x, top: y, width: w, height: h, transform: tr, transformOrigin: origin, opacity: o, boxSizing: 'border-box', ...style}}>{children}</div>
+);
+export const SHADOW = '30px 44px 80px rgba(25,8,70,.36), inset 0 -8px 0 rgba(120,90,200,.10)';
