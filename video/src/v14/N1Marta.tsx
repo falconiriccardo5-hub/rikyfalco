@@ -219,7 +219,7 @@ const SC: DynScene[] = [
     const t = useT();
     const k = f('riparto', a);
     const m = useTimeline({x: -500, hop: 0}, (tl, o) => { tl.to(o, {x: 0, duration: 0.9, ease: 'power3.out'}, 0.05).to(o, {hop: 1, duration: 0.22, ease: 'power2.out', yoyo: true, repeat: 5}, k - a); }, t - a);
-    if (layer === 'fg') return null;
+    if (layer === 'fg') return <div style={{position: 'absolute', left: 350, right: 20, top: 1530}}><Handle t0={f('privato', a)} top={0} /></div>;
     return (
       <AbsoluteFill>
         <Svg><HomeBg floor={1190} door={870} /><g transform={`translate(${m.x},${-30 * m.hop})`}><Person kind="mum" x={430} y={1230} s={0.8} t={t} brow={0.3} handR={[150, -250]} /></g></Svg>
@@ -228,7 +228,6 @@ const SC: DynScene[] = [
         <Fx name="confetti" t0={k + 0.05} x={540} y={340} size={1080} />
         <KeywordCTA t0={f('scrivimi', a) - 0.1} word="RIPARTO" />
         <Slam t0={f('iscrizioni', a)} y={620} size={52} rot={2}>ISCRIZIONI FINO AL <span style={{color: C.blue}}>9 GENNAIO</span></Slam>
-        <div style={{position: 'absolute', left: 350, right: 20, top: 1530}}><Handle t0={f('privato', a)} top={0} /></div>
       </AbsoluteFill>
     );
   }},
