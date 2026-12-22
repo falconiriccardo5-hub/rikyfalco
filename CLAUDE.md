@@ -61,3 +61,7 @@ Non inventare testimonianze, risultati di clienti, prezzi o collaborazioni.
 ## Produzione
 - Render: `npx remotion render src/index.ts <Comp> out/x.mp4 --codec=h264 --crf=17`, poi ffmpeg crf 24 → `video/export/`.
 - Pubblicazione/programmazione: Metricool (brand 7152254, Europe/Rome), media via URL raw GitHub del commit.
+- Reel "storytelling" (dal 22/12/2026, `video/src/v14/`, esempi `N1Marta`…`N4Borsa`): personaggi di fronte `Person.tsx` (ragazza, mamma, figlia, cugino),
+  oggetti 3D da Blender (`tools/blender/props.py` → `public/props`), effetti in C++ (`tools/cpp/fx.cpp` → `public/fx`), movimenti con GSAP (`gs.ts`: `gp`, `useTimeline`).
+  Sottotitoli: `tools/transcribe_words.py` poi `tools/align_script.py` (parole esatte del copione). Suoni degli oggetti: `src/clone/<id>_sfx.json`.
+  Controllo veloce dei fotogrammi: `node stills_multi.mjs Comp:sec,sec …`.
