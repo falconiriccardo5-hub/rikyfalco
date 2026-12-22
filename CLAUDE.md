@@ -27,10 +27,28 @@ Riferimenti in `video/refs/` (fronte · tre quarti · profilo · retro, versioni
 - Font: Inter Black/ExtraBold/Bold (`video/public/fonts`).
 - CTA unica: parola chiave **ANALISI** in DM ("scrivimi ANALISI in privato" a voce, "in DM" a schermo).
 
-## Struttura Reel (~60 s) — sempre
-Hook 0–5 s (bloccare lo scroll, problema riconoscibile, niente "ciao ragazzi") → Problema 5–13 s (situazione quotidiana → frustrazione)
-→ Tensione 13–25 s (errore + conseguenze, cambio di prospettiva) → Valore 25–48 s (diagnosi → soluzione pratica mostrata → risultato atteso, senza promesse garantite)
-→ Fiducia 48–55 s (metodo/processo di Riccardo) → CTA 55–60 s (una sola azione: ANALISI).
+## Struttura Reel (45–60 s) — sempre, con storytelling a livelli
+Metodo richiesto da Riccardo il 22/12/2026. Ogni idea parte da UNA frase e la arricchisce in 6 livelli
+(la struttura è ispirata a un post di riferimento, che dà solo i nomi: le definizioni sono nostre):
+0 frase (il fatto nudo) · 1 urgenza (perché adesso) · 2 personaggi (nome, età, chi la guarda) · 3 posta in gioco (cosa si perde) ·
+4 intenzione (cosa vuole davvero) · 5 scena (ora, luogo, oggetto, gesto, battuta) · 6 open loop (domanda che resta aperta).
+
+Ordine nel video:
+- 0–3 s **scena + open loop** (livelli 5 e 6): hook parlato max 12 parole, comprensibile senza audio, niente "ciao ragazzi".
+- 3–10 s **personaggio + urgenza** (2 e 1).
+- 10–20 s **posta in gioco + intenzione** (3 e 4).
+- 20–25 s **re-hook**: un secondo loop.
+- 25–48 s **valore** (cambia con lo stile): una sola idea, mostrata, senza promesse garantite.
+- 48–55 s **chiusura del loop** + metodo/processo di Riccardo. Il loop va SEMPRE chiuso nel video.
+- ultimi 5 s **CTA unica**.
+
+## Stili da alternare (mai due uguali di fila)
+1. **Storia** (tutti i 6 livelli). 2. **Esecuzione esercizi** (un errore preciso sentito nel corpo).
+3. **Stile di vita** (un gesto piccolo dentro una giornata vera). 4. **Falso mito dell'amica/cugino so-tutto-io**
+(battuta sbagliata → risposta affettuosa, mai umiliare). 5. **Quotidianità**: chat/vocale, diario a orari, test davanti allo schermo,
+a tavola/in famiglia, domanda vera ricevuta, "tipico cliente di palestra" (il formato con più persone raggiunte a dicembre).
+I personaggi inventati si dichiarano ("storia di fantasia").
+
 Caption: hook provocatorio → corpo che descrive il problema → CTA che converte. Hashtag senza spazi.
 Non inventare testimonianze, risultati di clienti, prezzi o collaborazioni.
 
