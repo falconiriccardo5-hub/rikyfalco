@@ -36,8 +36,8 @@ a(15.36,'pop3',-6,st=-5); a(15.68,'riser',-5,st=7,dur=1.4,out=.03); a(15.74,'sub
 # 6 · tre cose
 a(16.28,'whthud',0); a(16.28,'thud',-3,st=-2); a(16.54,'click',-8)
 a(17.0,['es_porta','clack'],1,voce=False); a(17.26,'whoosh2',-8,pan=[.6,-.6]); a(17.3,'ding',-9)
-a(18.84,['es_pagina','page'],-5,pan=[.7,-.7]); a(18.86,'ding',-11,st=2); a(19.24,['es_penna','syn:scribble'],-5,inizio=True,dur=.9,out=.15)
-a(20.42,'flick',-6); a(20.44,'ding',-9,st=4); a(20.95,['es_forbici','dclick'],0,voce=False); a(21.1,'swish',-9)
+a(18.82,['es_pagina','page'],-6,pan=[.7,-.7]); a(18.86,'ding',-11,st=2); a(19.24,['es_penna','syn:scribble'],-5,inizio=True,dur=.9,out=.15)
+a(20.42,'flick',-6); a(20.44,'ding',-9,st=4); a(20.93,['es_forbici','dclick'],-3,hp=2500); a(21.24,'swish',-10)
 a(21.86,'whoosh2',-6)
 for i in range(3): a(21.99+i*.09,'pop',-7,st=i*2)
 # 7 · domani
