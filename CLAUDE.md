@@ -65,3 +65,9 @@ Non inventare testimonianze, risultati di clienti, prezzi o collaborazioni.
   oggetti 3D da Blender (`tools/blender/props.py` → `public/props`), effetti in C++ (`tools/cpp/fx.cpp` → `public/fx`), movimenti con GSAP (`gs.ts`: `gp`, `useTimeline`).
   Sottotitoli: `tools/transcribe_words.py` poi `tools/align_script.py` (parole esatte del copione). Suoni degli oggetti: `src/clone/<id>_sfx.json`.
   Controllo veloce dei fotogrammi: `node stills_multi.mjs Comp:sec,sec …`.
+- Stile "concetti in movimento" (`video/src/v15/`, esempio `E1Borsa`, **in prova dal 22/12/2026: diventa la regola solo se Riccardo lo approva**):
+  foglio bianco su cui viaggia la camera (`Stage`/`Scene`/`L`), clone scontornato (`Clone`), donna e oggetti realistici AI scontornati con ombra lunga (`Cut`),
+  parole giganti in Anton che sfumano (`Big`), frasi sui tempi della voce (`Say`), cifre che rotolano (`Roll`), foto con etichetta di vetro (`Glass`).
+  Regola: ogni transizione nasce dalla parola detta (dopo = la parola si allunga, porta = lo schermo si apre), mai transizioni generiche a ciclo.
+  Immagini: HeyGen `create_image` (gpt-image-2.6, fondo bianco, stessa donna come riferimento). Ritagli: `tools/scontorna_immagine.py`, `tools/scontorna_clone.py`.
+  Suono: `audio/make_audio_ed.py <id> <id_voce>` con `src/clone/<id>_sfx.json` (un effetto per ogni movimento, niente musica).
