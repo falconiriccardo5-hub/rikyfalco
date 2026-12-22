@@ -86,6 +86,16 @@ def build_sfx():
         for i in range(9):
             S.add(M.thud(0.18, 70), 15.2 + i * 0.36, 0.55); S.add(M.thud(0.14, 62), 15.33 + i * 0.36, 0.4)
         S.add(M.chime(1046.5, 0.8), 30.8, 0.3)
+    # suoni degli oggetti in scena (facoltativi): src/clone/<id>_sfx.json = [[secondi, tipo], ...]
+    fx = os.path.join(ROOT, 'src', 'clone', f'{K}_sfx.json')
+    for t, s in (json.load(open(fx)) if os.path.exists(fx) else []):
+        if s == 'ring':
+            for i in range(9): S.add(M.tick(2100 if i % 2 else 2600), t + i * 0.06, 0.3)
+        elif s == 'tick': S.add(M.tick(1500), t, 0.4)
+        elif s == 'pop': S.add(M.pop(520), t, 0.4)
+        elif s == 'thud': S.add(M.thud(0.25, 80), t, 0.55)
+        elif s == 'ok': S.add(M.chime(1046.5, 0.6), t, 0.25)
+        elif s == 'no': S.add(buzz(0.22), t, 0.22)
     ir = M.reverb_ir()
     S.L += M.fftconv(S.L, ir)[:TOTAL] * 0.14
     S.R += M.fftconv(S.R, np.roll(ir, 211))[:TOTAL] * 0.14
