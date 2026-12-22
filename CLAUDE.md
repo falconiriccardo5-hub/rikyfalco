@@ -70,4 +70,7 @@ Non inventare testimonianze, risultati di clienti, prezzi o collaborazioni.
   parole giganti in Anton che sfumano (`Big`), frasi sui tempi della voce (`Say`), cifre che rotolano (`Roll`), foto con etichetta di vetro (`Glass`).
   Regola: ogni transizione nasce dalla parola detta (dopo = la parola si allunga, porta = lo schermo si apre), mai transizioni generiche a ciclo.
   Immagini: HeyGen `create_image` (gpt-image-2.6, fondo bianco, stessa donna come riferimento). Ritagli: `tools/scontorna_immagine.py`, `tools/scontorna_clone.py`.
-  Suono: `audio/make_audio_ed.py <id> <id_voce>` con `src/clone/<id>_sfx.json` (un effetto per ogni movimento, niente musica).
+  Suono (dal 22/12/2026, chiesto da Riccardo sul modello di due reel di riferimento): `audio/sound_design.py <id> <id_voce>` con `src/clone/<id>_suoni.json`
+  (esempio di copione: `audio/copione_ed_borsa.py`). Effetti REGISTRATI, non sintetici: rumori veri degli oggetti (timbro, passi, porta, forbici) da Higgsfield `search_sound_effects`,
+  whoosh/pop/colpi da HeyGen `search_audio_sounds`. Ogni parola o elemento che appare ha il suo suono, sul fotogramma esatto; bassi sui colpi importanti, un attimo di vuoto prima dell'impatto,
+  note che salgono sugli elenchi, "ding" finale sull'invito. I file scaricati stanno in `audio/sfx/` e NON vanno su GitHub (licenza); vanno riscaricati per ogni video. Niente musica.
