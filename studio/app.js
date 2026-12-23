@@ -95,7 +95,7 @@ const VISTE = {
 
   reel: {nome: 'Reel', html() {
     const serie = ['Tutti', ...new Set(D.reels.map(r => r.serie))];
-    return testa('Archivio', `${D.reels.length} video, dal più recente. Toccane uno per guardarlo, copiare la caption e cambiarne lo stato.`) +
+    return testa('Archivio', `${D.reels.length} video, dal più recente. Passaci sopra, o tieni premuto, per vederlo muoversi. Toccalo per la caption e lo stato.`) +
       `<div class="riga" role="group" aria-label="Filtra per serie" style="margin-bottom:20px">${serie.map(s => `<button class="chip" data-filtro="${esc(s)}" aria-pressed="${s === S.filtro}">${esc(s)}</button>`).join('')}</div>
       <div class="griglia">${D.reels.slice().sort((a, b) => b.creato.localeCompare(a.creato)).map(r => carta(r, distintivo(r)).replace('class="carta"', `class="carta" data-serie="${esc(r.serie)}"${S.filtro !== 'Tutti' && r.serie !== S.filtro ? ' hidden' : ''}`)).join('')}</div>`;
   }},
@@ -103,15 +103,15 @@ const VISTE = {
   pubblica: {nome: 'Da pubblicare', html() {
     const coda = D.reels.filter(r => ['bozza', 'da_approvare', 'approvato'].includes(statoDi(r)));
     return testa('Da pubblicare', 'Prima di uscire ogni reel passa i controlli. Scegli giorno e ora, poi copia la richiesta e incollala nella chat con Claude: la pagina da sola non pubblica nulla.') +
-      (coda.length ? `<div class="coda">${coda.map(r => `<article class="pannello voce" data-sale>
+      (coda.length ? `<div class="coda">${coda.map(r => { const esiti = controlli(r); return `<article class="pannello voce" data-sale>
         <img src="${cop(r)}" alt="Apri ${esc(r.title)}" data-reel="${esc(r.id)}">
         <div><div class="riga">${distintivo(r)}<span class="nota">${esc(r.serie)} · ${r.dur} secondi</span></div>
         <h3 style="margin-top:8px">${esc(r.title)}</h3>${r.nota ? `<p class="nota">${esc(r.nota)}</p>` : ''}
-        <ul class="controlli">${controlli(r).map(c => `<li class="${c.ok ? 'si' : 'no'}">${c.ok ? '✓' : '✕'} ${c.t}</li>`).join('')}</ul>
+        <ul class="controlli">${esiti.map(c => `<li class="${c.ok ? 'si' : 'no'}"><i>${c.ok ? '✓' : '✕'}</i> ${c.t}</li>`).join('')}</ul>
         <div class="riga"><input class="campo" style="width:auto" type="datetime-local" id="q-${esc(r.id)}" aria-label="Giorno e ora per ${esc(r.title)}">
         <button class="bottone pieno" data-richiesta="${esc(r.id)}">Copia richiesta</button>
         ${statoDi(r) !== 'approvato' ? `<button class="bottone" data-approva="${esc(r.id)}">Approva</button>` : ''}
-        <button class="bottone" data-reel="${esc(r.id)}">Apri</button></div></div></article>`).join('')}</div>`
+        <button class="bottone" data-reel="${esc(r.id)}">Apri</button></div></div>${esiti.every(c => c.ok) ? '<span class="timbro">Pronto</span>' : ''}</article>`; }).join('')}</div>`
         : '<p class="pannello">Coda vuota. Tutti i reel sono programmati o pubblicati.</p>');
   }},
 
@@ -231,6 +231,14 @@ function muovi(prima) {
     const fine = +el.dataset.conta, o = {v: 0};
     G.to(o, {v: fine, duration: 1.3, ease: 'power2.out', scrollTrigger: {trigger: el, start: 'top 98%', once: true}, onUpdate: () => el.textContent = nf.format(Math.round(o.v))});
   });
+  if (prima) $$('.voce', scena).forEach(voce => {
+    const righe = $$('.controlli li', voce), timbro = $('.timbro', voce);
+    righe.forEach(l => l.classList.add('attesa'));
+    const tl = G.timeline({delay: .35, scrollTrigger: {trigger: $('.controlli', voce), start: 'top 90%', once: true}});
+    righe.forEach(l => tl.add(() => l.classList.remove('attesa'), '+=.17').fromTo($('i', l), {scale: 0, rotate: -120}, {scale: 1, rotate: 0, duration: .26, ease: 'back.out(3)', immediateRender: false}, '<'));
+    if (timbro) tl.from(timbro, {scale: 3.2, rotate: -38, opacity: 0, duration: .3, ease: 'power4.in'}, '+=.2').to(voce, {y: 6, duration: .07, yoyo: true, repeat: 1});
+    trigger.push(tl.scrollTrigger);
+  });
   const griglia = $$('.griglia .carta:not([hidden])', scena);
   if (griglia.length && prima) G.from(griglia.slice(0, 18), {y: 90, rotateX: -35, opacity: 0, duration: .65, ease: 'power3.out', stagger: {each: .045, from: 'start'}});
   const film = $('.pellicola > div', scena);
@@ -268,9 +276,16 @@ function disegna(prima = false) {
   const attivo = document.activeElement;
   const tieni = !prima && attivo && scena.contains(attivo) && /INPUT|TEXTAREA|SELECT/.test(attivo.tagName);
   if (tieni) { S.rimandato = true; return; }
+  const html = VISTE[S.vista].html();
+  if (!prima) {
+    if (html === S.html) return;
+    const manca = S.entrata - Date.now();
+    if (manca > 0) { clearTimeout(S.dopo); S.dopo = setTimeout(() => disegna(), manca); return; }
+  } else S.entrata = anima ? Date.now() + 1500 : 0;
+  S.html = html; ferma();
   const bozze = {};
   if (!prima) $$('input[id],textarea[id],select[id]:not([data-fase])', scena).forEach(e => bozze[e.id] = e.value);
-  scena.innerHTML = VISTE[S.vista].html();
+  scena.innerHTML = html;
   Object.entries(bozze).forEach(([id, v]) => { const e = document.getElementById(id); if (e && v) e.value = v; });
   muovi(prima);
 }
@@ -307,7 +322,7 @@ function vai() {
 let tornaA = null;
 function apri(id, da) {
   const r = reelDi(id); if (!r) return;
-  tornaA = da;
+  ferma(); tornaA = da;
   const s = $('#scheda'), ig = r.ig;
   s.innerHTML = `<button class="bottone chiudi" data-chiudi>Chiudi</button>
     <div><video src="v/${encodeURIComponent(r.id)}.mp4" poster="${cop(r)}" controls playsinline preload="metadata"></video><p class="nota" style="margin-top:8px">Anteprima leggera. Il file in alta qualità è nell'archivio: ${esc(r.id)}.mp4</p></div>
@@ -370,6 +385,118 @@ L'idea: ${JSON.stringify(i.testo)}`;
   }
 }
 
+/* ---------- copertine vive ---------- */
+let viva = null, attesaViva = 0, ingoia = false, tocco = null;
+const ospite = el => el && el.closest ? el.closest('.carta[data-reel], .uscita[data-reel], .voce img[data-reel]') : null;
+function ferma() {
+  clearTimeout(attesaViva);
+  if (!viva) return;
+  const {video} = viva; viva = null;
+  video.pause(); video.removeAttribute('src'); video.load(); video.remove();
+}
+function accendi(host) {
+  const img = host.tagName === 'IMG' ? host : $('img', host);
+  if (!img || !host.isConnected) return;
+  ferma();
+  const video = document.createElement('video');
+  video.className = 'anteprima'; video.muted = true; video.loop = true; video.playsInline = true;
+  video.src = `v/${encodeURIComponent(host.dataset.reel)}.mp4`;
+  Object.assign(video.style, {left: img.offsetLeft + 'px', top: img.offsetTop + 'px', width: img.offsetWidth + 'px', height: img.offsetHeight + 'px', borderRadius: getComputedStyle(img).borderRadius});
+  video.addEventListener('playing', () => video.classList.add('gira'), {once: true});
+  img.parentNode.appendChild(video);
+  viva = {host, video};
+  video.play().catch(() => {});
+}
+document.addEventListener('pointerover', e => {
+  if (e.pointerType !== 'mouse' || calmo) return;
+  const h = ospite(e.target); if (!h || (viva && viva.host === h) || h.contains(e.relatedTarget)) return;
+  clearTimeout(attesaViva); attesaViva = setTimeout(() => accendi(h), 220);
+});
+document.addEventListener('pointerout', e => {
+  if (e.pointerType !== 'mouse') return;
+  const h = ospite(e.target); if (h && !h.contains(e.relatedTarget)) ferma();
+});
+/* sul telefono: tieni premuto per vedere, un tocco breve apre la scheda */
+document.addEventListener('pointerdown', e => {
+  ingoia = false;
+  if (e.pointerType === 'mouse') return;
+  const h = ospite(e.target); if (!h) return;
+  tocco = {x: e.clientX, y: e.clientY};
+  clearTimeout(attesaViva); attesaViva = setTimeout(() => { ingoia = true; accendi(h); }, 350);
+});
+document.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' && tocco && Math.hypot(e.clientX - tocco.x, e.clientY - tocco.y) > 12) clearTimeout(attesaViva); });
+['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, e => { if (e.pointerType !== 'mouse') { tocco = null; ferma(); } }));
+document.addEventListener('click', e => { if (ingoia) { ingoia = false; e.preventDefault(); e.stopPropagation(); } }, true);
+document.addEventListener('contextmenu', e => { if (ospite(e.target) && matchMedia('(hover: none)').matches) e.preventDefault(); });
+
+/* ---------- la copertina vola nel calendario ---------- */
+let volo = null, attesaVolo = 0;
+function chiudiVolo() {
+  clearTimeout(attesaVolo);
+  if (!volo) return;
+  const {el, volante, da} = volo; volo = null;
+  if (volante) { G.killTweensOf(volante); volante.remove(); }
+  el.remove(); if (da && da.isConnected) da.focus({preventScroll: true});
+}
+function vola(r, valore) {
+  chiudiVolo();
+  const d = new Date(valore), giorno = valore.slice(0, 10), ora_ = valore.slice(11, 16);
+  const origine = $(`.voce img[data-reel="${CSS.escape(r.id)}"]`);
+  const el = document.createElement('div'); el.className = 'volo';
+  const mese = d.toLocaleDateString('it-IT', {month: 'long', year: 'numeric'});
+  el.innerHTML = `<div class="foglio" role="dialog" aria-modal="true" aria-label="Proposta di uscita"><h3>${esc(mese[0].toUpperCase() + mese.slice(1))}</h3><div class="mini"></div>
+    <p class="esito" aria-live="polite"></p><div class="riga" style="margin-top:14px"><button class="bottone pieno" data-richiesta="${esc(r.id)}">Copia richiesta</button><button class="bottone" data-chiudi-volo>Chiudi</button></div></div>`;
+  document.body.appendChild(el);
+  const stato = {el, da: document.getElementById('q-' + r.id), volante: null, atterrata: false};
+  stato.riempi = () => {
+    const a = d.getFullYear(), m = d.getMonth(), prima = (new Date(a, m, 1).getDay() + 6) % 7, n = new Date(a, m + 1, 0).getDate();
+    let h = ['L', 'M', 'M', 'G', 'V', 'S', 'D'].map(x => `<b>${x}</b>`).join('') + '<span></span>'.repeat(prima);
+    for (let g = 1; g <= n; g++) {
+      const k = `${a}-${due(m + 1)}-${due(g)}`, pieni = S.programmati.filter(p => p.date.startsWith(k)), scelto = k === giorno;
+      const altro = pieni[0] && pieni[0].reel && reelDi(pieni[0].reel), foto = scelto && stato.atterrata ? r : altro;
+      h += `<div class="g${pieni.length ? ' pieno' : ''}${scelto ? ' scelto' : ''}">${foto ? `<img src="${cop(foto)}" alt="">` : ''}<i>${g}</i></div>`;
+    }
+    $('.mini', el).innerHTML = h;
+    const gia = S.programmati.filter(p => p.date.startsWith(giorno));
+    $('.esito', el).innerHTML = `<b>Proposta: ${esc(d.toLocaleDateString('it-IT', {weekday: 'long', day: 'numeric', month: 'long'}))} alle ${esc(ora_)}.</b><br><span class="nota">Non è ancora programmato: copia la richiesta e incollala nella chat.</span>${gia.length ? `<br><span class="nota">Quel giorno c'è già: ${esc(gia.map(p => ora(p.date) + ' ' + p.title).join(' · '))}</span>` : ''}`;
+  };
+  volo = stato; guardaMese(d); stato.riempi();
+  $('[data-richiesta]', el).focus({preventScroll: true});
+  const atterra = () => {
+    if (volo !== stato) return;
+    stato.atterrata = true; stato.riempi();
+    if (stato.volante) { stato.volante.remove(); stato.volante = null; }
+    const c = $('.mini .scelto', el);
+    if (anima && c) G.fromTo(c, {scale: 1.45}, {scale: 1, duration: .7, ease: 'elastic.out(1,.45)'});
+  };
+  if (!anima || !origine) return atterra();
+  G.from(el, {opacity: 0, duration: .25});
+  G.from($('.foglio', el), {y: 80, scale: .9, duration: .45, ease: 'back.out(1.4)', onComplete() {
+    if (volo !== stato) return;
+    const cella = $('.mini .scelto', el); cella.scrollIntoView({block: 'nearest'});
+    const a = origine.getBoundingClientRect(), b = cella.getBoundingClientRect();
+    const v = origine.cloneNode(); v.removeAttribute('data-reel'); v.alt = ''; v.className = 'volante';
+    Object.assign(v.style, {left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px'});
+    document.body.appendChild(v); stato.volante = v;
+    const cima = Math.max(-a.top + 20, Math.min(0, b.top - a.top) - 110);
+    G.timeline({onComplete: atterra})
+      .to(v, {x: b.left - a.left, width: b.width, height: b.height, duration: .95, ease: 'power1.inOut'}, 0)
+      .to(v, {y: cima, rotate: -14, scale: 1.12, duration: .45, ease: 'power2.out'}, 0)
+      .to(v, {y: b.top - a.top, rotate: 0, scale: 1, duration: .5, ease: 'power2.in'}, .45);
+  }});
+}
+function scegliData(campo) {
+  clearTimeout(attesaVolo);
+  attesaVolo = setTimeout(() => {
+    const v = campo.value, r = reelDi(campo.id.slice(2));
+    if (!campo.isConnected || !r || !v || +v.slice(0, 4) < 2026 || +v.slice(0, 4) > 2035) return;
+    if (new Date(v) < new Date()) return avvisa('Quella data è già passata');
+    vola(r, v);
+  }, 900);
+}
+['input', 'change'].forEach(n => document.addEventListener(n, e => { if (e.target.type === 'datetime-local') scegliData(e.target); }));
+document.addEventListener('click', e => { if (e.target.classList.contains('volo') || e.target.closest('[data-chiudi-volo]')) chiudiVolo(); });
+
 /* ---------- eventi ---------- */
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-reel],[data-chiudi],[data-filtro],[data-mese],[data-approva],[data-richiesta],[data-copia-caption],[data-sviluppa],[data-copia-idea],[data-togli-idea],[data-togli-contatto]');
@@ -395,6 +522,7 @@ document.addEventListener('click', e => {
     if (!q) return avvisa('Scegli prima giorno e ora');
     if (new Date(q) < new Date()) return avvisa('Quella data è già passata');
     const [g, h] = q.split('T');
+    chiudiVolo();
     return copia(`Programma su Instagram il reel "${r.title}" (${r.id}.mp4) il ${g.split('-').reverse().join('/')} alle ${h}, con la caption approvata e l'etichetta contenuto AI.`, 'Richiesta copiata: incollala nella chat con Claude');
   }
   if (d.copiaCaption) return copia(reelDi(d.copiaCaption).caption, 'Caption copiata');
@@ -432,8 +560,8 @@ document.addEventListener('submit', async e => {
 });
 document.addEventListener('input', e => { if (e.target.id === 'idea') S.bozzaIdea = e.target.value; });
 document.addEventListener('focusout', () => setTimeout(() => { if (S.rimandato) { S.rimandato = false; disegna(); } }, 200));
-addEventListener('keydown', e => { if (e.key === 'Escape') chiudi(); });
-addEventListener('hashchange', () => { chiudi(); vai(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') { chiudi(); chiudiVolo(); } });
+addEventListener('hashchange', () => { chiudi(); chiudiVolo(); ferma(); vai(); });
 addEventListener('resize', () => pillola(true));
 
 /* carte che si inclinano sotto il puntatore */
@@ -451,17 +579,17 @@ if (anima && matchMedia('(hover: hover)').matches) {
 const fermate = [];
 const leggi = p => typeof p === 'string' ? JSON.parse(p) : p;
 const chiesti = new Set();
-function ascolta() {
+const due = n => String(n).padStart(2, '0');
+function guarda(chiave, tool, input, fai) {
+  if (chiesti.has(chiave)) return; chiesti.add(chiave);
+  fermate.push(S.mcp.watchTool(MC, tool, input, ev => {
+    if (ev.type !== 'data') return;
+    try { fai(leggi(ev.result.payload)); } catch (e) { /* risposta in un formato diverso: restano i dati salvati */ }
+  }));
+}
+function guardaMese(m) {
   if (!S.mcp) return;
-  const due = n => String(n).padStart(2, '0');
-  const guarda = (chiave, tool, input, fai) => {
-    if (chiesti.has(chiave)) return; chiesti.add(chiave);
-    fermate.push(S.mcp.watchTool(MC, tool, input, ev => {
-      if (ev.type !== 'data') return;
-      try { fai(leggi(ev.result.payload)); } catch (e) { /* risposta in un formato diverso: restano i dati salvati */ }
-    }));
-  };
-  const m = S.mese, ultimo = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate(), base = `${m.getFullYear()}-${due(m.getMonth() + 1)}`;
+  const ultimo = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate(), base = `${m.getFullYear()}-${due(m.getMonth() + 1)}`;
   guarda('cal' + base, 'getScheduledPosts', {brandId: BRAND, fromDate: `${base}-01T00:00:00+01:00`, toDate: `${base}-${ultimo}T23:59:00+01:00`, timezone: 'Europe/Rome'}, j => {
     if (!j || !Array.isArray(j.data)) return;
     const nuovi = j.data.map(p => {
@@ -469,11 +597,16 @@ function ascolta() {
       const noto = D.programmati.find(x => x.date === date);
       const ig = (p.providers || []).find(x => x.network === 'instagram') || {};
       return {date, title: titolo, reel: noto ? noto.reel : null, uscito: ig.status === 'PUBLISHED', url: ig.publicUrl || ''};
-    });
+    }).filter(p => p.date.startsWith(base));
     S.programmati = S.programmati.filter(p => !p.date.startsWith(base)).concat(nuovi);
     S.diretta.cal = true;
     if (['calendario', 'oggi'].includes(S.vista)) disegna();
+    if (volo) volo.riempi();
   });
+}
+function ascolta() {
+  if (!S.mcp) return;
+  guardaMese(S.mese);
   guarda('numeri', 'getAnalyticsDataByMetrics', {brandId: BRAND, from: '2026-09-01T00:00:00+02:00', to: new Date(Date.now() + 86400000).toISOString().slice(0, 10) + 'T00:00:00+01:00',
     metrics: ['IGRE02', 'IGRE03', 'IGRE06', 'IGRE23', 'IGRE11', 'IGRE07', 'IGRE10', 'IGRE12', 'IGRE21']}, j => {
     const cols = j.headers[0].columns, num = v => Math.round(+v || 0);
