@@ -95,3 +95,6 @@ Pagina Skill: tre passi (Testo, Voti, Nuova versione). Il testo del reel si vede
 Voti della Skill: obiettivo di Riccardo **8,5–9**. «Porta a 8,5» migliora da solo le parti sotto il 9 (massimo 3 giri), «Migliora» su una parte propone tre frasi tra cui scegliere.
 Le ricette per arrivare a 9 sono in `RICETTE` (`studio/app.js`): usarle anche quando i copioni si scrivono qui (hook massimo 12 parole IN TOTALE, CTA massimo 16 con un motivo personale).
 Se cambiano i `CRITERI`, alzare `METRO`: i voti vecchi vengono rifatti prima del confronto.
+Scene animate in `studio/scene.js` (idee prese da un sito di riferimento scelto da Riccardo, rifatte con oggetti nostri): **sfera viola** nella Skill mentre Claude lavora
+(si accende con il voto; a obiettivo raggiunto si apre come un fiore con dentro la copertina) e **apertura di Oggi** (lettere REGIA e kettlebell 3D, circa 3 secondi, una volta al giorno,
+si può saltare, si rivede toccando il marchio). Il kettlebell è fatto da noi: `video/tools/blender/kettlebell.py` → `studio/kettlebell.webp`.

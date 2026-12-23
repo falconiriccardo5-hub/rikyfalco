@@ -6,7 +6,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const nf = new Intl.NumberFormat('it-IT');
 const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const G = window.gsap;
-if (G) G.registerPlugin(ScrollTrigger, Flip);
+if (G) { G.registerPlugin(ScrollTrigger, Flip); G.config({nullTargetWarn: false}); }
 const anima = !!G && !calmo;
 
 const STATI = {bozza: 'Bozza', da_approvare: 'Da approvare', approvato: 'Approvato', programmato: 'Programmato', pubblicato: 'Pubblicato', archivio: 'Archivio'};
@@ -206,7 +206,7 @@ function aggiungi(chi, testo, esito) {
   salva();
 }
 function stato(testo, lavoro = []) { Object.assign(S.sk, {attesa: 'scrivo', stato: testo, lavoro}); disegna(); }
-function riposa() { Object.assign(S.sk, {attesa: '', stato: '', lavoro: []}); }
+function riposa() { Object.assign(S.sk, {attesa: '', stato: '', lavoro: [], meta: 0}); }
 async function nuovaVersione(chi, testo) {
   const k = S.sk;
   Object.assign(k, {errore: '', opzioni: null, fine: ''});
@@ -311,6 +311,7 @@ async function porta() {
   try {
     if (!await pronti()) return;
     const meta = traguardo(attuale()), provate = {};
+    k.meta = meta;
     let vuoti = 0;
     for (let giro = 1; giro <= 3 && vuoti < 2 && !k.ferma; giro++) {
       const e = attuale();
@@ -347,8 +348,9 @@ async function porta() {
     }
     const e = attuale(), basso = PARTI.map(p => p[0]).sort((a, b) => e.parti[a].voto - e.parti[b].voto)[0];
     k.fine = media(e) >= meta ? `Obiettivo raggiunto: ${dec(media(e))}.` : `${k.ferma ? 'Fermato' : 'Mi fermo'} a ${dec(media(e))}. La parte più debole è ${nomi([basso])} (${e.parti[basso].voto}): premi Migliora e scegli tu la frase, oppure fai altri giri.`;
+    if (creata && media(e) >= meta) { stato(k.fine); await fiorisci(media(k.versioni[0].esito), media(e)); }
   } catch (e) { k.errore = erroreClaude(e) + (creata ? ' La versione migliore trovata finora è salvata.' : ''); }
-  finally { if (k.attesa) { riposa(); disegna(); } }
+  finally { if (k.attesa) { riposa(); disegna(); if (creata) entra(0); } }
 }
 async function proponi(id) {
   const k = S.sk;
@@ -441,6 +443,12 @@ function passoVoti() {
       }).join('')}</div></div>
     <div class="riga livelli" data-pezzo><span class="nota">Storytelling</span>${LIVELLI.map((l, i) => { const c = e.livelli.includes(i), serve = TIPI[e.tipo].livelli.includes(i); return `<span class="livello${c ? ' si' : serve ? ' manca' : ''}">${l}${c ? '' : serve ? ': manca' : ': non serve'}</span>`; }).join('')}</div>`;
 }
+/* mentre Claude lavora: la sfera si accende con il voto e un po' a ogni passaggio */
+function palcoSfera(tot) {
+  const k = S.sk, fase = /ricontrollo|raggiunto/.test(k.stato) ? 1 : /scelgo|Do un voto/.test(k.stato) ? .5 : 0;
+  const e = Math.min(.9, Math.max(.1, .12 + (tot - 5) / 4 * .75)) + fase * .1;
+  return `<div class="sfera" data-sfera="${e.toFixed(3)}"><div class="lettura"><b data-cifra="${tot}">${dec(tot)}</b><span>${k.meta ? 'obiettivo ' + dec(k.meta) : 'voto di adesso'}</span></div></div>`;
+}
 function passoNuova() {
   const k = S.sk, e = attuale(), o = k.versioni[0].esito, tot = media(e), prima = media(o), confronto = k.scelta > 0 && prima !== null, x = k.opzioni;
   const barra = (v, classe) => `<div class="asta ${classe}"><i style="width:${v * 10}%"></i></div>`;
@@ -453,16 +461,16 @@ function passoNuova() {
     </section>
     <div class="esiti">
       <section class="pannello voti" data-pezzo>
-        <div class="totali">${confronto ? `${anello(prima, 'spento', true)}<i aria-hidden="true">→</i>${anello(tot, 'totale', true)}${delta(prima, tot, true)}` : `${anello(tot, 'totale', true)}<p class="nota">Questo è il voto di partenza. Migliora una parte, o portalo a ${dec(traguardo(e))} in automatico: qui vedrai il prima e il dopo.</p>`}</div>
-        ${k.fine ? `<p class="fine" role="status">${esc(k.fine)}</p>` : ''}
+        ${k.attesa ? palcoSfera(tot) : `<div class="totali">${confronto ? `${anello(prima, 'spento', true)}<i aria-hidden="true">→</i>${anello(tot, 'totale', true)}${delta(prima, tot, true)}` : `${anello(tot, 'totale', true)}<p class="nota">Questo è il voto di partenza. Migliora una parte, o portalo a ${dec(traguardo(e))} in automatico: qui vedrai il prima e il dopo.</p>`}</div>`}
+        ${k.fine && !k.attesa ? `<p class="fine" role="status">${esc(k.fine)}</p>` : ''}
         ${PARTI.map(([id, nome]) => { const v = e.parti[id].voto, p = o.parti[id].voto; return `<div class="voto${k.lavoro.includes(id) ? ' caldo' : ''}"><span>${nome}</span><div class="aste">${confronto && p ? barra(p, 'prima') : ''}${barra(v, '')}</div><b>${confronto && p ? p + ' → ' : ''}${v}</b>${confronto && p ? delta(p, v) : '<em></em>'}${v < 9 ? `<button class="chip" data-sk="migliora" data-parte="${id}" aria-label="Migliora ${nome}"${k.attesa ? ' disabled' : ''}>Migliora</button>` : '<i class="forte">Forte</i>'}</div>`; }).join('')}
         ${listaVersioni()}</section>
       ${x ? `<section class="pannello opzioni"><h3>${nomi([x.id])}: scegli la frase</h3>
         ${x.lista.map((a, i) => `<button class="opzione" data-sk="opzione" data-i="${i}">${anello(a.voto, fascia(a.voto))}<span><strong>${esc(a.frasi.join(' '))}</strong>${esc(a.nota)}</span></button>`).join('')}
         ${x.lista[0].voto <= x.ora ? '<p class="nota">Nessuna supera quella che hai già: prova con altre tre, o tieni la tua.</p>' : ''}
         <div class="riga"><button class="bottone" data-sk="migliora" data-parte="${x.id}">Altre tre</button><button class="bottone" data-sk="tieni">Tieni la mia · ${x.ora}</button></div></section>`
-      : `${e.consigli.length ? `<section class="pannello consigli" data-pezzo><h3>Da cambiare</h3><ul>${e.consigli.map(c => `<li>${esc(c)}</li>`).join('')}</ul></section>` : ''}
-      <button class="bottone grande" data-pezzo data-sk="richiesta"${k.attesa ? ' disabled' : ''}>Copia richiesta per creare il reel</button>
+      : k.attesa ? '' : `${e.consigli.length ? `<section class="pannello consigli" data-pezzo><h3>Da cambiare</h3><ul>${e.consigli.map(c => `<li>${esc(c)}</li>`).join('')}</ul></section>` : ''}
+      <button class="bottone grande" data-pezzo data-sk="richiesta">Copia richiesta per creare il reel</button>
       <p class="nota">Il voto è un giudizio di Claude: non prevede le visualizzazioni.</p>`}
     </div></div>`;
 }
@@ -674,7 +682,7 @@ function pulisci() { trigger.forEach(t => t.kill()); trigger = []; cicli.forEach
 function muovi(prima) {
   const scena = $('#scena');
   orologio();
-  if (S.vista === 'skill') { S.acceso = ''; adatta(); posaSegno(); if (prima) entra(1); }
+  if (S.vista === 'skill') { S.acceso = ''; adatta(); posaSegno(); Sfera.posa(); if (prima) entra(1); }
   if (!anima) return;
   pulisci();
   const lettereT = $$('[data-titolo] .lettera', scena);
@@ -764,6 +772,8 @@ function pillola(subito) {
   else Object.assign(p.style, {left: geo.x + 'px', top: geo.y + 'px', width: geo.width + 'px', height: geo.height + 'px'});
   const v = $('.voci'); if (v.scrollWidth > v.clientWidth) v.scrollTo({left: a.offsetLeft - v.clientWidth / 2 + a.offsetWidth / 2, behavior: calmo ? 'auto' : 'smooth'});
 }
+/* un tocco sul marchio, quando sei già in Oggi, rivede l'apertura */
+$('.marchio').addEventListener('click', e => { if (S.vista === 'oggi' && anima) { e.preventDefault(); scrollTo(0, 0); Apertura.parti(() => disegna(true)); } });
 function vai() {
   const nuova = VISTE[location.hash.slice(1)] ? location.hash.slice(1) : 'oggi';
   if (nuova === S.vista) return;
@@ -773,6 +783,7 @@ function vai() {
   pillola(primo);
   const cambia = () => { scrollTo(0, 0); disegna(true); ascolta(); };
   const sip = $('.sipario');
+  if (primo && nuova === 'oggi' && !S.ripreso && Apertura.serve()) { disegna(); return Apertura.parti(cambia); }
   if (primo || !anima) return cambia();
   $('span', sip).textContent = VISTE[nuova].nome;
   G.killTweensOf([sip, $('span', sip)]);
@@ -1143,7 +1154,8 @@ function ascolta() {
 
 /* ---------- avvio ---------- */
 function riparti(stato) {
-  if (stato) { S.bozzaIdea = stato.bozzaIdea || ''; S.filtro = stato.filtro || 'Tutti'; if (stato.sk) Object.assign(S.sk, stato.sk); }
+  S.ripreso = !!(stato && Object.keys(stato).length);
+  if (S.ripreso) { S.bozzaIdea = stato.bozzaIdea || ''; S.filtro = stato.filtro || 'Tutti'; if (stato.sk) Object.assign(S.sk, stato.sk); }
   vai();
 }
 if (window.claude && window.claude.hot) {
