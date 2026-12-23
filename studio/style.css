@@ -213,13 +213,26 @@ textarea.campo{resize:vertical;min-height:120px}
 .totali{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
 .totali>i{font:italic 400 30px/1 var(--titolo);color:var(--tenue)}
 .totali p{flex:1;min-width:160px}
-.voto{display:grid;grid-template-columns:112px minmax(0,1fr) 58px 34px;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--linea)}
+.voto{display:grid;grid-template-columns:108px minmax(0,1fr) 54px 28px 82px;gap:10px;align-items:center;padding:5px 0;border-top:1px solid var(--linea)}
 .voto>span{font-weight:700;font-size:13.5px}
 .voto .asta{height:9px;border-radius:9px;background:var(--linea);overflow:hidden;margin:3px 0}
 .voto .asta i{display:block;height:100%;background:var(--viola);transform-origin:left}
 .voto .asta.prima{height:5px}
 .voto .asta.prima i{background:var(--tenue)}
 .voto>b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.voto .chip{padding:3px 0;font-size:12.5px;font-weight:700;color:var(--viola);border-color:var(--viola);text-align:center}
+.voto .chip:hover:not(:disabled){background:var(--viola);color:#fff}
+.voto .chip:disabled{opacity:.4;cursor:default}
+.forte{font:700 12.5px var(--testo);color:var(--ok);text-align:center}
+.voto.caldo .asta:not(.prima) i{animation:caldo .7s ease-in-out infinite alternate}
+@keyframes caldo{from{opacity:1}to{opacity:.3}}
+.fine{font-weight:700;margin:0 0 10px}
+.tra{justify-content:space-between}
+.opzioni{padding:16px 20px;display:flex;flex-direction:column;gap:9px}
+.opzione{display:flex;gap:14px;align-items:center;text-align:left;border:1px solid var(--linea);background:var(--piano);border-radius:18px;padding:10px 14px;cursor:pointer;font-size:12.5px;line-height:1.4;color:var(--tenue)}
+.opzione:hover{border-color:var(--viola)}
+.opzione strong{display:block;font-size:15px;color:var(--inchiostro)}
+.fantasma{position:fixed;z-index:25;pointer-events:none;background:var(--viola);color:#fff;font-weight:700;border-radius:16px;padding:10px 14px;box-shadow:var(--ombra)}
 .voti>.riga{margin-top:12px}
 .delta{display:inline-block;font:800 13px var(--testo);text-align:center;color:var(--tenue)}
 .delta.su{color:var(--ok)}.delta.giu{color:var(--spia)}
@@ -236,7 +249,7 @@ textarea.campo{resize:vertical;min-height:120px}
   .comandi .bottone{padding:8px 16px}
   .palco{gap:10px}.pagina{padding:12px 18px}.esito{padding-top:7px;padding-bottom:7px}
 }
-@container palco (max-width:860px){.tavolo.stretto{grid-template-columns:200px minmax(0,1fr);gap:18px}.esito strong small{display:none}.voto{grid-template-columns:92px minmax(0,1fr) 52px 28px;gap:7px}}
+@container palco (max-width:860px){.tavolo.stretto{grid-template-columns:200px minmax(0,1fr);gap:18px}.esito strong small{display:none}.voto{grid-template-columns:minmax(0,1fr) 50px 26px 76px;gap:3px 7px}.voto .aste{grid-row:2;grid-column:1/-1}}
 @container palco (max-width:640px){
   .tavolo,.tavolo.stretto{grid-template-columns:minmax(0,1fr)}
   .quadro{grid-template-columns:auto minmax(0,1fr)}
@@ -244,7 +257,7 @@ textarea.campo{resize:vertical;min-height:120px}
   .comandi .bottone{flex:1}
   .locandina{height:180px}
 }
-@media (prefers-reduced-motion:reduce){.pagina.legge::after,.lavora i{animation:none}}
+@media (prefers-reduced-motion:reduce){.pagina.legge::after,.lavora i,.voto.caldo .asta i{animation:none!important}}
 
 .identita{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px}
 .identita .pannello img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:16px;margin-bottom:12px}
@@ -301,7 +314,6 @@ textarea.campo{resize:vertical;min-height:120px}
   .anello.totale{width:88px;height:88px}.anello.totale b{font-size:40px}
   .quadro h2{font-size:26px}
   .pagina{padding:16px}
-  .voto{grid-template-columns:86px minmax(0,1fr) 52px 30px;gap:8px}
   .mese{grid-template-columns:repeat(2,minmax(0,1fr))}
   .mese .nome,.giorno.fuori,.giorno.libero{display:none}
   .giorno{min-height:0}
