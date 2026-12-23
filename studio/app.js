@@ -548,7 +548,8 @@ const VISTE = {
         <textarea id="idea" placeholder="Per esempio: Marta salta l'allenamento perché la riunione finisce tardi">${esc(S.bozzaIdea)}</textarea>
         <div class="riga"><span class="nota">Diventa una scheda in Idee</span>
         <span class="riga"><button class="bottone" type="submit" name="salva">Salva</button><button class="bottone pieno" type="submit" name="sviluppa">Sviluppa con Claude</button></span></div>
-      </form></section>
+      </form>
+      ${anima ? '<button class="chip rivedi" type="button" data-apertura>Rivedi l\'apertura</button>' : ''}</section>
     <section class="blocco"><div class="montaggio">
       <svg viewBox="0 0 1000 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 15 C 120 -6 190 36 310 15 S 500 -6 620 15 S 860 36 1000 15"/></svg>
       ${[['idee', S.idee.length, 'Idee da sviluppare'], ['pubblica', n('bozza') + n('da_approvare'), 'Da approvare'], ['pubblica', n('approvato'), 'Approvati, senza data'], ['calendario', S.programmati.filter(x => new Date(x.date) > new Date()).length, 'Programmati'], ['numeri', S.posts.length, 'Pubblicati da settembre']]
@@ -773,7 +774,9 @@ function pillola(subito) {
   const v = $('.voci'); if (v.scrollWidth > v.clientWidth) v.scrollTo({left: a.offsetLeft - v.clientWidth / 2 + a.offsetWidth / 2, behavior: calmo ? 'auto' : 'smooth'});
 }
 /* un tocco sul marchio, quando sei già in Oggi, rivede l'apertura */
-$('.marchio').addEventListener('click', e => { if (S.vista === 'oggi' && anima) { e.preventDefault(); scrollTo(0, 0); Apertura.parti(() => disegna(true)); } });
+const rivedi = () => { scrollTo(0, 0); Apertura.parti(() => disegna(true)); };
+$('.marchio').addEventListener('click', e => { if (S.vista === 'oggi' && anima) { e.preventDefault(); rivedi(); } });
+$('#scena').addEventListener('click', e => { const t = e.target.closest('[data-apertura]'); if (t) { t.blur(); rivedi(); } });
 function vai() {
   const nuova = VISTE[location.hash.slice(1)] ? location.hash.slice(1) : 'oggi';
   if (nuova === S.vista) return;
@@ -783,7 +786,7 @@ function vai() {
   pillola(primo);
   const cambia = () => { scrollTo(0, 0); disegna(true); ascolta(); };
   const sip = $('.sipario');
-  if (primo && nuova === 'oggi' && !S.ripreso && Apertura.serve()) { disegna(); return Apertura.parti(cambia); }
+  if (nuova === 'oggi' && Apertura.serve()) { disegna(); return Apertura.parti(cambia); }
   if (primo || !anima) return cambia();
   $('span', sip).textContent = VISTE[nuova].nome;
   G.killTweensOf([sip, $('span', sip)]);
@@ -1154,8 +1157,7 @@ function ascolta() {
 
 /* ---------- avvio ---------- */
 function riparti(stato) {
-  S.ripreso = !!(stato && Object.keys(stato).length);
-  if (S.ripreso) { S.bozzaIdea = stato.bozzaIdea || ''; S.filtro = stato.filtro || 'Tutti'; if (stato.sk) Object.assign(S.sk, stato.sk); }
+  if (stato) { S.bozzaIdea = stato.bozzaIdea || ''; S.filtro = stato.filtro || 'Tutti'; if (stato.sk) Object.assign(S.sk, stato.sk); }
   vai();
 }
 if (window.claude && window.claude.hot) {

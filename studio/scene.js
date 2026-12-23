@@ -134,14 +134,15 @@ async function fiorisci(da, a) {
 
 /* ---------- apertura di Oggi: REGIA e il kettlebell ---------- */
 const Apertura = (() => {
-  const CHIAVE = 'regia-apertura', oggi = () => new Date().toLocaleDateString('sv-SE');
+  const CHIAVE = 'regia-apertura-2', oggi = () => new Date().toLocaleDateString('sv-SE');
   let attiva = false;
-  const serve = () => { if (!anima) return false; try { return localStorage.getItem(CHIAVE) !== oggi(); } catch (e) { return true; } };
+  const serve = () => { if (!anima || attiva) return false; try { return localStorage.getItem(CHIAVE) !== oggi(); } catch (e) { return true; } };
   const segna = () => { try { localStorage.setItem(CHIAVE, oggi()); } catch (e) {} };
   function carica(url) { return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; }); }
+  /* si segna come vista solo quando si è vista davvero (colpo a terra) o quando la salti tu */
   /* entraPagina: disegna Oggi con le sue animazioni, nel momento del colpo a terra */
   async function parti(entraPagina) {
-    if (attiva) return; attiva = true; segna();
+    if (attiva) return; attiva = true;
     const lettera = i => `<b class="l${i}" aria-hidden="true">${'REGIA'[i]}</b>`;
     const el = document.createElement('div'); el.className = 'apertura';
     el.innerHTML = `<div class="fondale"><i class="alone"></i>${lettera(0)}${lettera(2)}${lettera(4)}</div><div class="fondale davanti">${lettera(1)}${lettera(3)}</div>
@@ -159,13 +160,15 @@ const Apertura = (() => {
     function salta(e) {
       if (finita) return;
       if (e && e.type === 'keydown' && ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
+      if (e) segna();
       if (tl) tl.kill();
       entra_(); el.style.pointerEvents = 'none'; G.to(el, {opacity: 0, duration: .25, onComplete: fine}); setTimeout(fine, 500);
     }
     el.addEventListener('click', salta);
     ['keydown', 'wheel', 'touchmove'].forEach(x => addEventListener(x, salta, {capture: true, passive: true}));
     try {
-      const attesa = new Promise((_, no) => setTimeout(no, 2500));
+      if (document.hidden) await new Promise(ok => { const v = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', v); ok(); } }; document.addEventListener('visibilitychange', v); });
+      const attesa = new Promise((_, no) => setTimeout(no, 9000));
       [foglio] = await Promise.race([Promise.all([carica('kettlebell.webp'), document.fonts ? document.fonts.load('400 100px "Instrument Serif"', 'REGIA') : 0]), attesa]);
     } catch (e) { return salta(); }
     if (finita || entrata) return;
@@ -191,6 +194,7 @@ const Apertura = (() => {
       cs.globalAlpha = 1;
     };
     const colpo = () => {
+      segna();
       grani = Array.from({length: W < 700 ? 46 : 90}, () => { const an = Math.random() * Math.PI, f = 260 + Math.random() * 900; return {x: cx + (Math.random() - .5) * lato * .5, y: cy, vx: Math.cos(an) * f, vy: -Math.sin(an) * f * .85, t: .5 + Math.random() * .7, r: 1.5 + Math.random() * 3, c: ['#ffffff', '#cdbdf6', '#9a70f5', '#6d3bd2'][Math.floor(Math.random() * 4)]}; });
       entra_();
     };

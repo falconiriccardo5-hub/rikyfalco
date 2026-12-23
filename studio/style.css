@@ -73,6 +73,7 @@ h3{font-size:23px}
 .carta small{display:block;font-size:11px;color:var(--tenue);padding:0 4px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 .saluto{text-align:center}
+.rivedi{margin-top:16px}
 .saluto .sotto{margin-left:auto;margin-right:auto}
 .pensa{max-width:680px;margin:24px auto 0;padding:14px;text-align:left}
 .pensa textarea{width:100%;border:0;background:transparent;resize:vertical;min-height:58px;padding:6px 8px;outline-offset:0}

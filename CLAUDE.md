@@ -97,4 +97,4 @@ Le ricette per arrivare a 9 sono in `RICETTE` (`studio/app.js`): usarle anche qu
 Se cambiano i `CRITERI`, alzare `METRO`: i voti vecchi vengono rifatti prima del confronto.
 Scene animate in `studio/scene.js` (idee prese da un sito di riferimento scelto da Riccardo, rifatte con oggetti nostri): **sfera viola** nella Skill mentre Claude lavora
 (si accende con il voto; a obiettivo raggiunto si apre come un fiore con dentro la copertina) e **apertura di Oggi** (lettere REGIA e kettlebell 3D, circa 3 secondi, una volta al giorno,
-si può saltare, si rivede toccando il marchio). Il kettlebell è fatto da noi: `video/tools/blender/kettlebell.py` → `studio/kettlebell.webp`.
+si può saltare, si rivede con «Rivedi l'apertura» o toccando il marchio; va segnata come vista solo se si è vista davvero). Il kettlebell è fatto da noi: `video/tools/blender/kettlebell.py` → `studio/kettlebell.webp`.
