@@ -145,6 +145,20 @@ h3{font-size:23px}
 .persona{background:var(--piano);border:1px solid var(--linea);border-radius:14px;padding:12px;margin-bottom:8px;display:flex;flex-direction:column;gap:6px}
 .persona.scaduta{border-color:var(--spia)}
 
+.parti{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:12px;align-items:start;scroll-margin-top:14px}
+.parte{background:var(--vetro);border:1px solid var(--linea);border-top:6px solid var(--viola);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.parte.p1{border-top-color:var(--lilla)}.parte.p2{border-top-color:var(--sole)}.parte.p3{border-top-color:var(--cipria)}.parte.p4{border-top-color:var(--inchiostro)}
+.parte header{display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap}
+.parte header span{font-size:11px;font-weight:800;color:var(--tenue)}
+.frase{background:var(--piano);border-radius:12px;padding:8px 10px;box-shadow:var(--ombra);font-size:13.5px;position:relative;z-index:2;overflow-wrap:anywhere}
+.frase.manca{color:var(--spia);border:1px dashed var(--spia);box-shadow:none}
+.commento{font-size:12.5px;color:var(--tenue);border-left:2px solid var(--viola);padding-left:8px}
+.livello{font-size:12.5px;font-weight:700;border-radius:999px;padding:5px 12px;border:1px solid var(--linea);color:var(--tenue)}
+.livello.si{background:var(--viola);border-color:var(--viola);color:#fff}
+.livello.manca{border:1px dashed var(--spia);color:var(--spia)}
+.copione{white-space:pre-wrap;font:500 14px/1.55 var(--testo);margin:12px 0}
+textarea.campo{resize:vertical;min-height:120px}
+
 .identita{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px}
 .identita .pannello img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:16px;margin-bottom:12px}
 
@@ -195,6 +209,7 @@ h3{font-size:23px}
   .timbro{font-size:12px;right:10px;top:12px;padding:2px 8px}
   .scheda{grid-template-columns:1fr;border-radius:0;padding:16px}
   .scheda video,.scheda .vuota{max-width:250px;margin:0 auto}
+  .parti{grid-template-columns:minmax(0,1fr)}
   .mese{grid-template-columns:repeat(2,minmax(0,1fr))}
   .mese .nome,.giorno.fuori,.giorno.libero{display:none}
   .giorno{min-height:0}

@@ -32,7 +32,11 @@ Riferimenti in `video/refs/` (fronte · tre quarti · profilo · retro, versioni
 - Font: Inter Black/ExtraBold/Bold (`video/public/fonts`).
 - CTA unica: parola chiave **ANALISI** in DM ("scrivimi ANALISI in privato" a voce, "in DM" a schermo).
 
-## Struttura Reel (45–60 s) — sempre, con storytelling a livelli
+## Struttura Reel (45–60 s) — cinque parti, storytelling secondo il tipo di video
+Indicazione di Riccardo del 23/12/2026: ogni copione si scrive in **hook → corpo centrale → secondo hook → sviluppo → CTA**.
+Lo storytelling a livelli si usa **quando serve, non sempre**: completo nelle storie, ridotto negli esercizi
+(scena = un errore sentito nel corpo, una domanda aperta, poi la correzione; personaggio non obbligatorio).
+La stessa regola è nella sezione **Skill** di Regia (`studio/app.js`, `PARTI` e `TIPI`): se cambia qui, cambiarla anche lì.
 Metodo richiesto da Riccardo il 22/12/2026. Ogni idea parte da UNA frase e la arricchisce in 6 livelli
 (la struttura è ispirata a un post di riferimento, che dà solo i nomi: le definizioni sono nostre):
 0 frase (il fatto nudo) · 1 urgenza (perché adesso) · 2 personaggi (nome, età, chi la guarda) · 3 posta in gioco (cosa si perde) ·
@@ -82,3 +86,8 @@ Non inventare testimonianze, risultati di clienti, prezzi o collaborazioni.
   (esempio di copione: `audio/copione_ed_borsa.py`). Effetti REGISTRATI, non sintetici: rumori veri degli oggetti (timbro, passi, porta, forbici) da Higgsfield `search_sound_effects`,
   whoosh/pop/colpi da HeyGen `search_audio_sounds`. Ogni parola o elemento che appare ha il suo suono, sul fotogramma esatto; bassi sui colpi importanti, un attimo di vuoto prima dell'impatto,
   note che salgono sugli elenchi, "ding" finale sull'invito. I file scaricati stanno in `audio/sfx/` e NON vanno su GitHub (licenza); vanno riscaricati per ogni video. Niente musica.
+
+## Regia (pagina privata dei contenuti, dal 23/12/2026)
+Artifact https://claude.ai/artifact/31xvd77atLgaUgNtqLuVMb (nome "Regia": non usare "RF Coaching", è un altro progetto). Codice in `studio/`.
+Dopo un reel nuovo: copertina in `studio/c/`, anteprima leggera in `studio/v/`, riga in `studio/gen_data.py`, poi rigenerare `data.js` e aggiornare la pagina.
+`c/`, `v/`, `t/` e `data.js` NON vanno su GitHub (repository pubblico). Il ventaglio di copertine in Oggi deve restare aperto (richiesta di Riccardo).

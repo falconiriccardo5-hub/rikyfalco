@@ -77,6 +77,25 @@ for i, title, serie, stato, when, nota in R:
     if when and not p: print('senza corrispondenza Instagram:', i, when)
     reels.append(dict(id=i, title=title, serie=serie, stato=stato, nota=nota, dur=int(dur.get(i, 0)), creato=added.get(i + '.mp4', ''),
         caption=(p['text'] if p else caps.get(i, '')), ig=({k: p[k] for k in p if k != 'text'} if p else None)))
+# dove esiste il copione allineato (parole esatte, con i tempi) si usa quello al posto della trascrizione automatica
+COPIONI = {'reel-clone-1-': 'c1_schiena', 'reel-clone-2-': 'c2_hip_thrust', 'reel-clone-3-': 'c3_impiegato', 'reel-clone-4-': 'c4_pancia',
+           'reel-clone-6-': 'c6_cinque_anni', 'reel-gennaio-g1-': 'g1_alluce', 'reel-gennaio-test-': 'g2_alluce_test', 'reel-squat-50-': 's50_squat',
+           'reel_marta': 'n1_marta', 'reel_squat_': 'n2_squat', 'reel_cugino': 'n3_cugino', 'reel_borsa': 'n4_borsa'}
+def copione(rid):
+    nome = next((v for k, v in COPIONI.items() if rid.startswith(k)), None)
+    if not nome:
+        return []
+    parole = [w for seg in json.loads((root / f'video/src/clone/{nome}.json').read_text(encoding='utf-8'))['segs'] for w in seg['words']]
+    frasi, cur = [], []
+    for i, (a, b, x) in enumerate(parole):
+        cur.append((a, x))
+        if x.rstrip('»"').endswith(('.', '!', '?', '…')) or len(cur) >= 28 or i == len(parole) - 1:
+            frasi.append([round(cur[0][0], 1), ' '.join(z[1] for z in cur)]); cur = []
+    return frasi
+for r in reels:
+    t = root / 'studio/t' / f"{r['id']}.json"
+    r['frasi'] = copione(r['id']) or ( json.loads(t.read_text(encoding='utf-8'))['frasi'] if t.exists() else [])
+    r['frasi'] = [[s, x.replace(" '", "'")] for s, x in r['frasi']]
 data = dict(letto='2026-12-23', reels=reels, posts=[dict(p, text=None, title=(p['text'].strip().split('\n')[0] or 'Senza testo')[:90]) for p in posts],
     programmati=[dict(date='2026-12-23T12:00', title='Alle sette di mattina hai già perso l\'allenamento', reel='reel_borsa_suono_nuovo', uscito=True, url='https://www.instagram.com/reel/DhSeuu4B7Ir/'),
                  dict(date='2026-12-27T18:50', title='10.000 passi al giorno?', reel='video-info-4-quanti-passi'),
