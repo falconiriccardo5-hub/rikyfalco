@@ -159,6 +159,26 @@ h3{font-size:23px}
 .copione{white-space:pre-wrap;font:500 14px/1.55 var(--testo);margin:12px 0}
 textarea.campo{resize:vertical;min-height:120px}
 
+.totali{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;margin-bottom:16px}
+.totali div span{display:block;font-size:12px;font-weight:800;color:var(--tenue)}
+.totali div b{display:block;font:400 clamp(58px,9vw,96px)/.95 var(--titolo);color:var(--viola);font-variant-numeric:tabular-nums}
+.totali div b.spento{color:var(--tenue)}
+.totali>i{font:italic 400 30px/1.6 var(--titolo);color:var(--tenue)}
+.voto{display:grid;grid-template-columns:118px minmax(0,1fr) 62px 46px;gap:12px;align-items:center;padding:7px 0;border-top:1px solid var(--linea)}
+.voto>span{font-weight:700;font-size:13.5px}
+.voto .asta{height:9px;border-radius:9px;background:var(--linea);overflow:hidden;margin:3px 0}
+.voto .asta i{display:block;height:100%;background:var(--viola);transform-origin:left}
+.voto .asta.prima{height:5px}
+.voto .asta.prima i{background:var(--tenue)}
+.voto>b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.delta{display:inline-block;font:800 13px var(--testo);font-style:normal;text-align:center;color:var(--tenue)}
+.delta.su{color:var(--ok)}.delta.giu{color:var(--spia)}
+.totali .delta{font-size:19px;border:2px solid currentColor;border-radius:999px;padding:4px 14px;margin-bottom:12px}
+.pagellino{align-self:flex-start;font:400 34px/1 var(--titolo);border:2px solid currentColor;border-radius:14px;padding:4px 10px 6px}
+.pagellino small{font:700 11px var(--testo)}
+.pagellino.alto{color:var(--ok)}.pagellino.medio{color:var(--avv)}.pagellino.basso{color:var(--spia)}
+.voti{scroll-margin-top:14px}
+
 .identita{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px}
 .identita .pannello img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:16px;margin-bottom:12px}
 
@@ -210,6 +230,7 @@ textarea.campo{resize:vertical;min-height:120px}
   .scheda{grid-template-columns:1fr;border-radius:0;padding:16px}
   .scheda video,.scheda .vuota{max-width:250px;margin:0 auto}
   .parti{grid-template-columns:minmax(0,1fr)}
+  .voto{grid-template-columns:86px minmax(0,1fr) 52px 30px;gap:8px}
   .mese{grid-template-columns:repeat(2,minmax(0,1fr))}
   .mese .nome,.giorno.fuori,.giorno.libero{display:none}
   .giorno{min-height:0}
