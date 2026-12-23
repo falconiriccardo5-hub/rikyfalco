@@ -353,3 +353,47 @@ textarea.campo{resize:vertical;min-height:120px}
   .giorno{min-height:0}
   .ventaglio .carta:nth-child(n+6){display:none}
 }
+
+/* assistente: chat con voce */
+.chat-apri{position:fixed;right:22px;bottom:22px;z-index:24;padding:12px 20px 12px 16px;box-shadow:var(--ombra)}
+.chat{position:fixed;right:18px;top:18px;bottom:18px;z-index:26;width:min(430px,calc(100vw - 36px));display:flex;flex-direction:column;background:var(--piano);border:1px solid var(--linea);border-radius:26px;box-shadow:var(--ombra);overflow:hidden}
+.chat header{display:flex;align-items:center;gap:8px;padding:16px 16px 12px 20px;border-bottom:1px solid var(--linea)}
+.chat header h2{font-size:30px;margin-right:auto}
+.chat header .chip{padding:7px 12px;font-size:13px;white-space:nowrap}
+#chat-voce[aria-pressed="true"]{background:var(--viola);border-color:var(--viola);color:#fff}
+.chat-suono{display:none;width:40px;height:40px}.chat-suono.suo{display:block}
+.chat-righe{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 16px;display:flex;flex-direction:column;gap:10px;outline-offset:-3px}
+.chat-vuota{margin:auto 0;display:flex;flex-direction:column;align-items:flex-start;gap:9px}
+.chat-vuota p{font-size:17px;margin-bottom:8px}
+.chat-vuota .chip{text-align:left;color:var(--inchiostro);padding:10px 16px}
+.fumetto{max-width:88%;padding:11px 15px;border-radius:20px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15.5px}
+.fumetto.io{align-self:flex-end;background:#6d3bd2;color:#fff;border-bottom-right-radius:6px}
+.fumetto.lei{align-self:flex-start;background:var(--carta);border-bottom-left-radius:6px}
+.fumetto.male{outline:1.5px solid var(--spia)}
+.fumetto.pensa{color:var(--tenue);animation:pensa 1.3s ease-in-out infinite alternate}
+@keyframes pensa{to{opacity:.45}}
+.senti{align-self:flex-start;font-size:13px;padding:5px 12px;margin-top:-4px}
+.esito-chat{display:flex;gap:12px;border:1px solid var(--linea);border-radius:18px;padding:13px 15px;font-size:14.5px}
+.esito-chat>div{min-width:0;flex:1;display:flex;flex-direction:column;gap:5px}
+.esito-chat p{white-space:pre-wrap;overflow-wrap:anywhere}
+.esito-chat img{width:62px;aspect-ratio:9/16;object-fit:cover;border-radius:10px;align-self:flex-start}
+.esito-chat .riga{margin-top:6px}
+.esito-chat .bottone{padding:8px 15px}
+.esito-chat.chiede{border:2px solid var(--viola)}
+.esito-chat.male{border-color:var(--spia)}
+.esito-chat pre{white-space:pre-wrap;font:inherit;font-size:13.5px;margin-top:6px}
+.esito-chat summary{cursor:pointer;color:var(--tenue);font-weight:600}
+.chat-data{font-family:var(--titolo);font-size:23px;line-height:1.1}
+.bottone.rosso{background:#d13a40;border-color:#d13a40}
+.chat-dico{padding:0 20px 8px;color:var(--tenue);font-style:italic;max-height:5.5em;overflow:hidden}
+#chat-modulo{display:flex;align-items:flex-end;gap:8px;padding:12px 14px 6px;border-top:1px solid var(--linea)}
+#chat-modulo textarea{flex:1;min-width:0;resize:none;font-size:16px;min-height:46px;max-height:150px;padding:10px 14px}
+.chat-tondo{flex:none;width:46px;height:46px;border-radius:50%;border:1px solid var(--linea);background:var(--piano);display:grid;place-items:center;cursor:pointer}
+.chat-tondo.pieno{background:var(--viola);border-color:var(--viola);color:#fff}
+.chat-tondo:disabled{opacity:.45;cursor:default}
+.chat-tondo.vivo{background:var(--viola);border-color:var(--viola);color:#fff;animation:ascolto 1.4s ease-out infinite}
+@keyframes ascolto{from{box-shadow:0 0 0 0 color-mix(in srgb,var(--viola) 55%,transparent)}to{box-shadow:0 0 0 16px transparent}}
+.chat-piede{padding:0 20px 12px;min-height:14px}
+@media (max-width:900px){.chat-apri{right:12px;bottom:calc(80px + env(safe-area-inset-bottom));padding:12px 16px 12px 13px}}
+@media (max-width:640px){.chat{inset:0;width:auto;border:0;border-radius:0;padding-bottom:env(safe-area-inset-bottom)}}
+@media (prefers-reduced-motion:reduce){.fumetto.pensa,.chat-tondo.vivo{animation:none}}

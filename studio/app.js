@@ -16,7 +16,7 @@ const MC = 'Metricool Social Media Management';
 
 /* ---------- dati vivi ---------- */
 const S = {
-  stati: {}, idee: [], contatti: [], db: null, mia: null, sample: null, mcp: null,
+  stati: {}, idee: [], contatti: [], diario: [], db: null, mia: null, mioDiario: null, sample: null, mcp: null,
   programmati: D.programmati.slice(), posts: D.posts.slice(), diretta: {cal: false, numeri: false},
   filtro: 'Tutti', mese: new Date(2026, 11, 1), bozzaIdea: '', vista: '',
   analisi: [], sk: {reel: '', tipo: 'auto', testo: '', attesa: '', errore: '', versioni: [], scelta: 0, bozza: '', chiave: '', passo: 1, stato: '', lavoro: [], opzioni: null, fine: ''}
@@ -175,6 +175,8 @@ function salva() {
   const k = S.sk;
   if (!S.db || !k.chiave) return;
   scrivi(() => S.db.doc('analisi/' + k.chiave).set({reel: k.chiave.startsWith('testo-') ? '' : k.chiave, testo: k.versioni[0].testo, versioni: k.versioni, creato: Date.now()}));
+  const r = reelDi(k.chiave), voti = k.versioni.map(v => v.esito && media(v.esito)).filter(Number.isFinite);
+  annota(`Skill, ${r ? r.title : 'testo incollato'}: ${k.versioni.length} ${k.versioni.length === 1 ? 'versione' : 'versioni'}${voti.length ? ', voto migliore ' + Math.max(...voti).toFixed(1).replace('.', ',') : ''}`, 'tu', 'skill-' + k.chiave + '-' + new Date().toISOString().slice(0, 10));
 }
 async function analizza() {
   const k = S.sk, testo = k.testo.trim();
@@ -571,7 +573,7 @@ const VISTE = {
 
   pubblica: {nome: 'Da pubblicare', html() {
     const coda = D.reels.filter(r => ['bozza', 'da_approvare', 'approvato'].includes(statoDi(r)));
-    return testa('Da pubblicare', 'Prima di uscire ogni reel passa i controlli. Scegli giorno e ora, poi copia la richiesta e incollala nella chat con Claude: la pagina da sola non pubblica nulla.') +
+    return testa('Da pubblicare', 'Prima di uscire ogni reel passa i controlli. Scegli giorno e ora, poi copia la richiesta e incollala nella chat con Claude. Oppure chiedi all\'assistente: niente parte senza la tua conferma.') +
       (coda.length ? `<div class="coda">${coda.map(r => { const esiti = controlli(r); return `<article class="pannello voce" data-sale>
         <img src="${cop(r)}" alt="Apri ${esc(r.title)}" data-reel="${esc(r.id)}">
         <div><div class="riga">${distintivo(r)}<span class="nota">${esc(r.serie)} · ${r.dur} secondi</span></div>
@@ -837,7 +839,15 @@ async function scrivi(azione) {
   catch (e) { avvisa('Salvataggio non riuscito: ' + (e && e.message || 'riprova')); return false; }
 }
 function cambiaStato(id, stato) {
-  return scrivi(() => S.db.doc('stato/' + id).set({stato})).then(ok => ok && avvisa('Stato salvato: ' + STATI[stato]));
+  return scrivi(() => S.db.doc('stato/' + id).set({stato})).then(ok => {
+    if (ok) { avvisa('Stato salvato: ' + STATI[stato]); const r = reelDi(id); annota(`${r ? r.title : id}: stato ${STATI[stato]}`); }
+    return ok;
+  });
+}
+/* diario delle modifiche: privato, serve al riassunto degli ultimi giorni. Se non si salva non blocca nulla */
+function annota(testo, chi = 'tu', id = nuovoId()) {
+  if (!S.mioDiario) return;
+  S.mioDiario.doc(id).set({quando: Date.now(), testo: String(testo).slice(0, 300), chi}).catch(() => {});
 }
 async function sviluppa(id) {
   const i = S.idee.find(x => x.id === id); if (!i) return;
@@ -1064,13 +1074,15 @@ document.addEventListener('click', e => {
   if (d.copiaIdea) { const i = S.idee.find(x => x.id === d.copiaIdea); return copia(i.testo + (i.livelli ? '\n\n' + i.livelli : ''), 'Idea copiata'); }
   if (d.togliIdea || d.togliContatto) {
     if (!t.dataset.sicuro) { t.dataset.sicuro = 1; const prima = t.textContent; t.textContent = 'Tocca ancora per eliminare'; setTimeout(() => { delete t.dataset.sicuro; t.textContent = prima; }, 3000); return; }
-    return scrivi(() => d.togliIdea ? S.db.doc('idee/' + d.togliIdea).delete() : S.mia.doc(d.togliContatto).delete());
+    const via = d.togliIdea ? S.idee.find(x => x.id === d.togliIdea) : S.contatti.find(x => x.id === d.togliContatto);
+    return scrivi(() => d.togliIdea ? S.db.doc('idee/' + d.togliIdea).delete() : S.mia.doc(d.togliContatto).delete())
+      .then(ok => ok && via && annota(d.togliIdea ? 'Idea eliminata: ' + via.testo.slice(0, 90) : 'Contatto eliminato: ' + via.nome));
   }
 });
 document.addEventListener('change', e => {
   const d = e.target.dataset;
   if (d.stato) cambiaStato(d.stato, e.target.value);
-  if (d.fase) { const c = S.contatti.find(x => x.id === d.fase); if (c) { const fase = e.target.value; e.target.blur(); scrivi(() => S.mia.doc(c.id).update({fase})); } }
+  if (d.fase) { const c = S.contatti.find(x => x.id === d.fase); if (c) { const fase = e.target.value; e.target.blur(); scrivi(() => S.mia.doc(c.id).update({fase})).then(ok => ok && annota(`Contatto ${c.nome}: ${fase}`)); } }
 });
 document.addEventListener('submit', async e => {
   e.preventDefault();
@@ -1081,7 +1093,7 @@ document.addEventListener('submit', async e => {
     if (!ok) return;
     S.bozzaIdea = ''; const i = $('#idea'); if (i) { i.value = ''; i.blur(); }
     if (!S.idee.some(x => x.id === id)) S.idee.push({id, testo, stile: 'Idea', livelli: '', creato: Date.now()});
-    avvisa('Idea salvata');
+    avvisa('Idea salvata'); annota('Nuova idea: ' + testo.slice(0, 90));
     if (vuole) { location.hash = 'idee'; setTimeout(() => sviluppa(id), anima ? 900 : 100); }
   }
   if (e.target.id === 'nuovo-contatto') {
@@ -1089,7 +1101,7 @@ document.addEventListener('submit', async e => {
     const c = {nome: $('#cn').value.trim(), handle: $('#ch').value.trim(), parola: $('#cp').value, prossimo: $('#cd').value, nota: $('#co').value.trim(), fase: 'Nuovo', creato: Date.now()};
     if (!c.nome) return;
     const f = e.target;
-    if (await scrivi(() => S.mia.doc(nuovoId()).set(c))) { f.reset(); document.activeElement.blur(); disegna(); avvisa('Contatto aggiunto'); }
+    if (await scrivi(() => S.mia.doc(nuovoId()).set(c))) { f.reset(); document.activeElement.blur(); disegna(); avvisa('Contatto aggiunto'); annota('Nuovo contatto: ' + c.nome); }
   }
 });
 document.addEventListener('input', e => { if (e.target.id === 'idea') S.bozzaIdea = e.target.value; });
@@ -1128,9 +1140,9 @@ function guardaMese(m) {
     if (!j || !Array.isArray(j.data)) return;
     const nuovi = j.data.map(p => {
       const date = p.publicationDate.dateTime.slice(0, 16), titolo = String(p.text || 'Senza testo').split('\n')[0].slice(0, 90);
-      const noto = D.programmati.find(x => x.date === date);
+      const noto = D.programmati.find(x => x.date === date) || D.programmati.find(x => x.reel && titolo.startsWith(x.title)) || D.reels.map(r => ({reel: r.id, title: String(r.caption || '').split('\n')[0].slice(0, 90), vivo: r.stato !== 'archivio'})).find(x => x.vivo && x.title && x.title === titolo);
       const ig = (p.providers || []).find(x => x.network === 'instagram') || {};
-      return {date, title: titolo, reel: noto ? noto.reel : null, uscito: ig.status === 'PUBLISHED', url: ig.publicUrl || ''};
+      return {date, title: titolo, reel: noto ? noto.reel : null, uscito: ig.status === 'PUBLISHED', url: ig.publicUrl || '', uuid: String(p.uuid || '')};
     }).filter(p => p.date.startsWith(base));
     S.programmati = S.programmati.filter(p => !p.date.startsWith(base)).concat(nuovi);
     S.diretta.cal = true;
@@ -1157,11 +1169,11 @@ function ascolta() {
 
 /* ---------- avvio ---------- */
 function riparti(stato) {
-  if (stato) { S.bozzaIdea = stato.bozzaIdea || ''; S.filtro = stato.filtro || 'Tutti'; if (stato.sk) Object.assign(S.sk, stato.sk); }
+  if (stato) { S.bozzaIdea = stato.bozzaIdea || ''; S.filtro = stato.filtro || 'Tutti'; if (stato.sk) Object.assign(S.sk, stato.sk); if (window.Chat) window.Chat.riprendi(stato.chat); else S.chatPrima = stato.chat || null; }
   vai();
 }
 if (window.claude && window.claude.hot) {
-  window.claude.hot.snapshot && window.claude.hot.snapshot(() => ({bozzaIdea: S.bozzaIdea, filtro: S.filtro, sk: {...S.sk, attesa: '', stato: '', lavoro: []}}));
+  window.claude.hot.snapshot && window.claude.hot.snapshot(() => ({bozzaIdea: S.bozzaIdea, filtro: S.filtro, sk: {...S.sk, attesa: '', stato: '', lavoro: []}, chat: window.Chat ? window.Chat.ricordo() : null}));
   window.claude.hot.ready ? window.claude.hot.ready(riparti) : riparti(window.claude.hot.data);
 } else riparti();
 document.fonts && document.fonts.ready.then(() => { pillola(true); if (S.vista === 'skill') { adatta(); S.segno = null; posaSegno(); } });
@@ -1185,4 +1197,6 @@ document.fonts && document.fonts.ready.then(() => { pillola(true); if (S.vista =
     S.contatti = docs(q);
     if (S.vista === 'contatti') { disegna(false, true); if (stato && !S.rimandato) Flip.from(stato, {targets: '.persona', duration: .6, ease: 'power3.inOut', scale: true}); }
   }, errore);
+  S.mioDiario = db.collection(`data/users/${io}/lists/diario`);
+  S.mioDiario.orderBy('quando', 'desc').limit(80).onSnapshot(q => S.diario = docs(q), () => {});
 })();

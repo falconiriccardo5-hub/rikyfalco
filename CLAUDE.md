@@ -98,3 +98,6 @@ Se cambiano i `CRITERI`, alzare `METRO`: i voti vecchi vengono rifatti prima del
 Scene animate in `studio/scene.js` (idee prese da un sito di riferimento scelto da Riccardo, rifatte con oggetti nostri): **sfera viola** nella Skill mentre Claude lavora
 (si accende con il voto; a obiettivo raggiunto si apre come un fiore con dentro la copertina) e **apertura di Oggi** (lettere REGIA e kettlebell 3D, circa 3 secondi, una volta al giorno,
 si può saltare, si rivede con «Rivedi l'apertura» o toccando il marchio; va segnata come vista solo se si è vista davvero). Il kettlebell è fatto da noi: `video/tools/blender/kettlebell.py` → `studio/kettlebell.webp`.
+Assistente (`studio/chat.js`, dal 23/12/2026): chat con voce. Claude risponde e propone azioni in UN solo passaggio (riga `AZIONI:` in JSON), la pagina le controlla ed esegue. Dentro Regia: subito, con «Annulla».
+Eliminare e scrivere su Metricool: solo toccando la scheda di conferma, mai da soli e mai con un «sì» a voce; dopo ogni scrittura si rilegge Metricool. Video presi da GitHub al commit scritto in `VIDEO`: aggiornarlo dopo ogni export nuovo.
+Il riassunto degli ultimi giorni legge il diario privato `data/users/<id>/lists/diario` (`quando`, `testo`, `chi`): dopo ogni lavoro importante fatto qui, aggiungere una riga con `chi: "claude"`.
