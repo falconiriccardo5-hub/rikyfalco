@@ -92,6 +92,10 @@ Artifact https://claude.ai/artifact/31xvd77atLgaUgNtqLuVMb (nome "Regia": non us
 Dopo un reel nuovo: copertina in `studio/c/`, anteprima leggera in `studio/v/`, riga in `studio/gen_data.py`, poi rigenerare `data.js` e aggiornare la pagina.
 `c/`, `v/`, `t/` e `data.js` NON vanno su GitHub (repository pubblico). Il ventaglio di copertine in Oggi deve restare aperto (richiesta di Riccardo).
 Pagina Skill: tre passi (Testo, Voti, Nuova versione). Il testo del reel si vede SEMPRE tutto, mai un riquadro da scorrere; ordinata e animata (richiesta di Riccardo).
+**Voce dei copioni (dal 23/12/2026): skill `/rf-voce`** (`.claude/skills/rf-voce/SKILL.md`), fonte UNICA delle regole di lingua, qui e dentro Regia. Usarla per ogni copione, revisione, hook e CTA.
+Dopo ogni modifica alla skill: `python3 studio/gen_voce.py` (rigenera `studio/voce.js`, da non toccare a mano); `--check` dice se le due versioni coincidono. Non ricopiare le sue regole altrove.
+Precedenze: la voce vince sulle parole, la struttura in cinque parti dà solo l'ordine; durata 45–60 s (indicazione di progetto, al posto dei 35–45 s della skill), hook massimo 12 parole, una sola chiusura.
+`studio/lingua.js`: rotazione di aperture, percorsi e chiusure più controlli gratuiti fatti dalla pagina; una seconda chiamata a Claude parte solo se un controllo fallisce.
 Voti della Skill: obiettivo di Riccardo **8,5–9**. «Porta a 8,5» migliora da solo le parti sotto il 9 (massimo 3 giri), «Migliora» su una parte propone tre frasi tra cui scegliere.
 Le ricette per arrivare a 9 sono in `RICETTE` (`studio/app.js`): usarle anche quando i copioni si scrivono qui (hook massimo 12 parole IN TOTALE, CTA massimo 16 con un motivo personale).
 Se cambiano i `CRITERI`, alzare `METRO`: i voti vecchi vengono rifatti prima del confronto.
