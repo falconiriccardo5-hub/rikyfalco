@@ -1,0 +1,520 @@
+'use strict';
+const D = window.REGIA;
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf = new Intl.NumberFormat('it-IT');
+const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const G = window.gsap;
+if (G) G.registerPlugin(ScrollTrigger, Flip);
+const anima = !!G && !calmo;
+
+const STATI = {bozza: 'Bozza', da_approvare: 'Da approvare', approvato: 'Approvato', programmato: 'Programmato', pubblicato: 'Pubblicato', archivio: 'Archivio'};
+const FASI = ['Nuovo', 'Risposto', 'Domande fatte', 'Proposta', 'Cliente', 'Non ora'];
+const BRAND = '7152254';
+const MC = 'Metricool Social Media Management';
+
+/* ---------- dati vivi ---------- */
+const S = {
+  stati: {}, idee: [], contatti: [], db: null, mia: null, sample: null, mcp: null,
+  programmati: D.programmati.slice(), posts: D.posts.slice(), diretta: {cal: false, numeri: false},
+  filtro: 'Tutti', mese: new Date(2026, 11, 1), bozzaIdea: '', vista: ''
+};
+const reelDi = id => D.reels.find(r => r.id === id);
+const statoDi = r => (S.stati[r.id] && S.stati[r.id].stato) || r.stato;
+const cop = r => `c/${encodeURIComponent(r.id)}.jpg`;
+const quando = iso => new Date(iso).toLocaleDateString('it-IT', {weekday: 'short', day: 'numeric', month: 'short'});
+const ora = iso => iso.slice(11, 16);
+
+function avvisa(testo) {
+  const a = $('#avviso'); a.textContent = testo;
+  if (!G) { a.style.cssText = 'visibility:visible;transform:translate(-50%,0)'; clearTimeout(a.t); a.t = setTimeout(() => a.style.cssText = '', 2600); return; }
+  G.killTweensOf(a);
+  G.timeline().set(a, {visibility: 'visible'}).fromTo(a, {y: 160, xPercent: -50, x: 0}, {y: 0, duration: .45, ease: 'back.out(1.6)'})
+    .to(a, {y: 160, duration: .35, ease: 'power2.in'}, '+=2.4').set(a, {visibility: 'hidden'});
+}
+async function copia(testo, msg) {
+  try { await navigator.clipboard.writeText(testo); avvisa(msg || 'Copiato'); }
+  catch (e) { avvisa('Non riesco a copiare: seleziona il testo e copialo a mano'); }
+}
+
+/* ---------- controlli prima di pubblicare ---------- */
+function controlli(r) {
+  const c = r.caption || '';
+  if (!c) return [{ok: false, t: 'Manca la caption'}];
+  return [
+    {ok: !/€|\beuro\b|\bprezz|\btariff/i.test(c), t: 'Nessun prezzo'},
+    {ok: !/whatsapp|\+?\d[\d ]{8,}\d/i.test(c), t: 'Nessun numero'},
+    {ok: !/storia di fantasia|video realizzato|\bclone\b|\bAI\b/i.test(c), t: 'Niente diciture AI'},
+    {ok: /RIPARTO|ANALISI|comment|salvalo|mandalo/i.test(c), t: 'Invito finale'},
+    {ok: (c.match(/#[\p{L}\d_]+/gu) || []).length <= 5, t: 'Massimo 5 hashtag'}
+  ];
+}
+
+/* ---------- pezzi ---------- */
+const carta = (r, extra = '') => `<button class="carta" data-reel="${esc(r.id)}" data-flip-id="${esc(r.id)}">${extra}
+  <img src="${cop(r)}" alt="Copertina di ${esc(r.title)}" loading="lazy"><strong>${esc(r.title)}</strong><small>${esc(r.serie)}${r.ig ? ' · ' + nf.format(r.ig.views) + ' visualizzazioni' : ''}</small></button>`;
+const distintivo = r => `<span class="stato ${statoDi(r)}">${STATI[statoDi(r)]}</span>`;
+const lettere = t => [...t].map(l => `<span class="lettera">${esc(l)}</span>`).join('');
+const testa = (titolo, sotto, destra = '') => `<header class="testa"><div><h1 data-titolo aria-label="${esc(titolo)}">${lettere(titolo)}</h1><p class="sotto">${sotto}</p></div>${destra}</header>`;
+
+function prossimo() {
+  const ora_ = Date.now();
+  return S.programmati.filter(p => new Date(p.date).getTime() > ora_).sort((a, b) => a.date.localeCompare(b.date))[0];
+}
+
+/* ---------- viste ---------- */
+const VISTE = {
+  oggi: {nome: 'Oggi', html() {
+    const ordine = D.reels.filter(r => statoDi(r) !== 'archivio').sort((a, b) => b.creato.localeCompare(a.creato));
+    const ventaglio = ordine.slice(0, 7);
+    const h = new Date().getHours();
+    const n = s => D.reels.filter(r => statoDi(r) === s).length;
+    const p = prossimo(), pr = p && p.reel && reelDi(p.reel);
+    return `<section class="saluto">
+      <div class="ventaglio">${ventaglio.map(r => carta(r)).join('')}</div>
+      <h1 data-titolo aria-label="${h < 13 ? 'Buongiorno' : h < 18 ? 'Buon pomeriggio' : 'Buonasera'} Riccardo">${lettere((h < 13 ? 'Buongiorno' : h < 18 ? 'Buon pomeriggio' : 'Buonasera') + ' Riccardo')}</h1>
+      <h2><em>Cosa mandiamo in onda?</em></h2>
+      <form class="pannello pensa" id="pensa">
+        <label class="nota" for="idea">Scrivi un'idea in una frase</label>
+        <textarea id="idea" placeholder="Per esempio: Marta salta l'allenamento perché la riunione finisce tardi">${esc(S.bozzaIdea)}</textarea>
+        <div class="riga"><span class="nota">Diventa una scheda in Idee</span>
+        <span class="riga"><button class="bottone" type="submit" name="salva">Salva</button><button class="bottone pieno" type="submit" name="sviluppa">Sviluppa con Claude</button></span></div>
+      </form></section>
+    <section class="blocco"><div class="montaggio">
+      <svg viewBox="0 0 1000 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 15 C 120 -6 190 36 310 15 S 500 -6 620 15 S 860 36 1000 15"/></svg>
+      ${[['idee', S.idee.length, 'Idee da sviluppare'], ['pubblica', n('bozza') + n('da_approvare'), 'Da approvare'], ['pubblica', n('approvato'), 'Approvati, senza data'], ['calendario', S.programmati.filter(x => new Date(x.date) > new Date()).length, 'Programmati'], ['numeri', S.posts.length, 'Pubblicati da settembre']]
+        .map(([v, num, t]) => `<a class="tappa" href="#${v}" data-sale><b data-conta="${num}">${num}</b><span>${t}</span></a>`).join('')}
+    </div></section>
+    <section class="blocco pannello inonda" data-sale>
+      ${p ? `${pr ? `<img src="${cop(pr)}" alt="">` : ''}<div style="flex:1;min-width:220px"><div class="riga"><span class="spia"></span><b>Prossima uscita · ${esc(quando(p.date))} alle ${esc(ora(p.date))}</b></div><h3 style="margin-top:8px">${esc(p.title)}</h3></div><div class="conto" data-fino="${esc(p.date)}"></div>`
+          : '<p>Nessuna uscita programmata. Scegli un reel in <a href="#pubblica">Da pubblicare</a>.</p>'}
+    </section>
+    <section class="blocco"><div class="pellicola" aria-hidden="true"><div>${ordine.concat(ordine).slice(0, 36).map(r => `<img src="${cop(r)}" alt="" loading="lazy">`).join('')}</div></div></section>`;
+  }},
+
+  reel: {nome: 'Reel', html() {
+    const serie = ['Tutti', ...new Set(D.reels.map(r => r.serie))];
+    return testa('Archivio', `${D.reels.length} video, dal più recente. Toccane uno per guardarlo, copiare la caption e cambiarne lo stato.`) +
+      `<div class="riga" role="group" aria-label="Filtra per serie" style="margin-bottom:20px">${serie.map(s => `<button class="chip" data-filtro="${esc(s)}" aria-pressed="${s === S.filtro}">${esc(s)}</button>`).join('')}</div>
+      <div class="griglia">${D.reels.slice().sort((a, b) => b.creato.localeCompare(a.creato)).map(r => carta(r, distintivo(r)).replace('class="carta"', `class="carta" data-serie="${esc(r.serie)}"${S.filtro !== 'Tutti' && r.serie !== S.filtro ? ' hidden' : ''}`)).join('')}</div>`;
+  }},
+
+  pubblica: {nome: 'Da pubblicare', html() {
+    const coda = D.reels.filter(r => ['bozza', 'da_approvare', 'approvato'].includes(statoDi(r)));
+    return testa('Da pubblicare', 'Prima di uscire ogni reel passa i controlli. Scegli giorno e ora, poi copia la richiesta e incollala nella chat con Claude: la pagina da sola non pubblica nulla.') +
+      (coda.length ? `<div class="coda">${coda.map(r => `<article class="pannello voce" data-sale>
+        <img src="${cop(r)}" alt="Apri ${esc(r.title)}" data-reel="${esc(r.id)}">
+        <div><div class="riga">${distintivo(r)}<span class="nota">${esc(r.serie)} · ${r.dur} secondi</span></div>
+        <h3 style="margin-top:8px">${esc(r.title)}</h3>${r.nota ? `<p class="nota">${esc(r.nota)}</p>` : ''}
+        <ul class="controlli">${controlli(r).map(c => `<li class="${c.ok ? 'si' : 'no'}">${c.ok ? '✓' : '✕'} ${c.t}</li>`).join('')}</ul>
+        <div class="riga"><input class="campo" style="width:auto" type="datetime-local" id="q-${esc(r.id)}" aria-label="Giorno e ora per ${esc(r.title)}">
+        <button class="bottone pieno" data-richiesta="${esc(r.id)}">Copia richiesta</button>
+        ${statoDi(r) !== 'approvato' ? `<button class="bottone" data-approva="${esc(r.id)}">Approva</button>` : ''}
+        <button class="bottone" data-reel="${esc(r.id)}">Apri</button></div></div></article>`).join('')}</div>`
+        : '<p class="pannello">Coda vuota. Tutti i reel sono programmati o pubblicati.</p>');
+  }},
+
+  calendario: {nome: 'Calendario', html() {
+    const m = S.mese, anno = m.getFullYear(), mese = m.getMonth();
+    const inizio = new Date(anno, mese, 1 - ((new Date(anno, mese, 1).getDay() + 6) % 7));
+    const giorni = Math.ceil((((new Date(anno, mese, 1).getDay() + 6) % 7) + new Date(anno, mese + 1, 0).getDate()) / 7) * 7;
+    const oggi = new Date().toDateString();
+    const codice = u => String(u || '').split('/').filter(Boolean).pop() || '';
+    const usciti = new Set(S.posts.map(p => codice(p.url)));
+    const uscite = [
+      ...S.programmati.filter(p => !(p.url && usciti.has(codice(p.url)))).map(p => ({...p, futura: !p.uscito})),
+      ...S.posts.map(p => ({date: p.date, title: p.title, url: p.url, reel: (D.reels.find(r => r.ig && r.ig.url === p.url) || {}).id, futura: false}))
+    ];
+    let celle = '';
+    for (let i = 0; i < giorni; i++) {
+      const g = new Date(inizio.getFullYear(), inizio.getMonth(), inizio.getDate() + i);
+      const k = `${g.getFullYear()}-${String(g.getMonth() + 1).padStart(2, '0')}-${String(g.getDate()).padStart(2, '0')}`;
+      const del = uscite.filter(u => u.date.slice(0, 10) === k);
+      celle += `<div class="giorno${g.getMonth() !== mese ? ' fuori' : ''}${g.toDateString() === oggi ? ' oggi' : ''}${del.length ? '' : ' libero'}"><span>${g.getDate()}</span>${del.map(u => {
+        const r = u.reel && reelDi(u.reel);
+        const dentro = `${r ? `<img src="${cop(r)}" alt="" loading="lazy">` : ''}${esc(r ? r.title : u.title.slice(0, 38))}<i>${esc(ora(u.date))} · ${u.futura ? 'in programma' : 'uscito'}</i>`;
+        return r ? `<button class="uscita${u.futura ? ' futura' : ''}" data-reel="${esc(r.id)}">${dentro}</button>`
+          : /^https:\/\//.test(u.url || '') ? `<a class="uscita" style="text-decoration:none" href="${esc(u.url)}" target="_blank" rel="noopener">${dentro}</a>`
+          : `<div class="uscita${u.futura ? ' futura' : ''}">${dentro}</div>`;
+      }).join('')}</div>`;
+    }
+    const nome = m.toLocaleDateString('it-IT', {month: 'long', year: 'numeric'});
+    return testa(nome[0].toUpperCase() + nome.slice(1), S.diretta.cal ? 'Programmazione letta ora da Metricool.' : `Programmazione salvata il ${D.letto.split('-').reverse().join('/')}. Sto provando a leggere quella di Metricool.`,
+      '<div class="riga"><button class="bottone" data-mese="-1" aria-label="Mese precedente">←</button><button class="bottone" data-mese="1" aria-label="Mese successivo">→</button></div>') +
+      `<div class="mese">${['LUN', 'MAR', 'MER', 'GIO', 'VEN', 'SAB', 'DOM'].map(x => `<div class="nome">${x}</div>`).join('')}${celle}</div>`;
+  }},
+
+  numeri: {nome: 'Numeri', html() {
+    const t = k => S.posts.reduce((a, p) => a + (p[k] || 0), 0);
+    const top = S.posts.slice().sort((a, b) => b.views - a.views).slice(0, 10), max = top.length ? top[0].views : 1;
+    return testa('Numeri', `${S.posts.length} reel pubblicati dal 1° settembre. ${S.diretta.numeri ? 'Letti ora da Metricool.' : 'Fotografia del ' + D.letto.split('-').reverse().join('/') + '.'}`) +
+      `<div class="cifre">${[['views', 'Visualizzazioni'], ['reach', 'Persone raggiunte, somma dei reel'], ['comments', 'Commenti'], ['saves', 'Salvataggi'], ['shares', 'Condivisioni']]
+        .map(([k, n]) => `<div data-sale><b data-conta="${t(k)}">${nf.format(t(k))}</b><span>${n}</span></div>`).join('')}</div>
+      <section class="blocco pannello"><h2 style="margin-bottom:16px">I dieci più visti</h2><ol class="classifica">${top.map((p, i) => `<li><span class="n">${i + 1}</span>
+        <div style="min-width:0"><a href="${esc(/^https:\/\//.test(p.url) ? p.url : '#numeri')}" target="_blank" rel="noopener">${esc(p.title)}</a><div class="asta"><i style="width:${(100 * p.views / max).toFixed(1)}%"></i></div></div>
+        <span class="v">${nf.format(p.views)}</span></li>`).join('')}</ol></section>`;
+  }},
+
+  idee: {nome: 'Idee', html() {
+    const idee = S.idee.slice().sort((a, b) => (b.creato || 0) - (a.creato || 0));
+    return testa('Idee', 'Da qui nascono i prossimi reel. «Sviluppa con Claude» aggiunge i sei livelli della storia e tre aperture.',
+      '<a class="bottone pieno" href="#oggi">Nuova idea</a>') +
+      (idee.length ? `<div class="schede">${idee.map(i => `<article class="pannello idea" data-sale><span class="nota">${esc(i.stile || 'Idea')}</span><h3>${esc(i.testo)}</h3>
+        <pre data-livelli="${esc(i.id)}"${i.livelli ? '' : ' hidden'}>${esc(i.livelli || '')}</pre>
+        <div class="riga"><button class="bottone" data-sviluppa="${esc(i.id)}">${i.livelli ? 'Rifai' : 'Sviluppa con Claude'}</button><button class="bottone" data-copia-idea="${esc(i.id)}">Copia</button><button class="chip" data-togli-idea="${esc(i.id)}">Elimina</button></div></article>`).join('')}</div>`
+        : `<p class="pannello">${S.db ? 'Nessuna idea salvata. Scrivine una nella pagina Oggi.' : 'Le idee si salvano quando apri la pagina da Claude con il tuo accesso.'}</p>`);
+  }},
+
+  contatti: {nome: 'Contatti', html() {
+    const oggi = new Date().toISOString().slice(0, 10);
+    return testa('Contatti', 'Chi ti scrive in privato, a che punto è e quando risentirlo. Li vedi solo tu. Scrivi solo il necessario: niente numeri di telefono o dati di salute.') +
+      `<form class="pannello modulo" id="nuovo-contatto">
+        <label for="cn">Nome<input class="campo" id="cn" required maxlength="60"></label>
+        <label for="ch">Profilo Instagram<input class="campo" id="ch" maxlength="60" placeholder="@nome"></label>
+        <label for="cp">Parola che ha scritto<select class="campo" id="cp"><option>RIPARTO</option><option>ANALISI</option><option>Altro</option></select></label>
+        <label for="cd">Risentire il<input class="campo" id="cd" type="date"></label>
+        <label for="co">Appunto<input class="campo" id="co" maxlength="160"></label>
+        <button class="bottone pieno" type="submit">Aggiungi contatto</button></form>
+      <section class="blocco fasi">${FASI.map(f => {
+        const q = S.contatti.filter(c => c.fase === f);
+        return `<div class="fase pannello" data-sale><h3><span>${f}</span><span>${q.length}</span></h3>${q.map(c => `<div class="persona${c.prossimo && c.prossimo <= oggi && !['Cliente', 'Non ora'].includes(f) ? ' scaduta' : ''}" data-flip-id="${esc(c.id)}">
+          <b>${esc(c.nome)}</b><span class="nota">${esc([c.handle, c.parola].filter(Boolean).join(' · '))}</span>${c.nota ? `<span class="nota">${esc(c.nota)}</span>` : ''}${c.prossimo ? `<span class="nota">Risentire il ${esc(c.prossimo.split('-').reverse().join('/'))}</span>` : ''}
+          <select class="campo" data-fase="${esc(c.id)}" id="f-${esc(c.id)}" aria-label="Fase di ${esc(c.nome)}">${FASI.map(x => `<option${x === c.fase ? ' selected' : ''}>${x}</option>`).join('')}</select>
+          <button class="chip" data-togli-contatto="${esc(c.id)}">Elimina</button></div>`).join('') || '<p class="nota">Nessuno</p>'}</div>`;
+      }).join('')}</section>`;
+  }},
+
+  stili: {nome: 'Stili', html() {
+    const I = [
+      ['reel_borsa_suono_nuovo', 'Foglio bianco', 'La camera viaggia sul foglio, oggetti veri con ombra lunga, parole giganti'],
+      ['reel_marta_nuovo_stile', 'Di casa', 'La notte diventa giorno: orologio, legno, pentola, domino'],
+      ['reel_squat_nuovo_stile', 'Laboratorio', 'Carta millimetrata, laser sulle ginocchia, camera solo in verticale'],
+      ['reel_cugino_nuovo_stile', 'Fumetto', 'Viola pieno, nuvolette, timbri, vignette con taglio storto']
+    ];
+    return testa('Stili', 'Le identità già usate. Il prossimo reel ne prende una nuova, così non si assomigliano.') +
+      `<div class="identita">${I.map(([id, n, d]) => { const r = reelDi(id); return `<article class="pannello" data-sale>${r ? `<img src="${cop(r)}" alt="" loading="lazy">` : ''}<h3>${n}</h3><p class="nota">${d}</p></article>`; }).join('')}</div>
+      <section class="blocco pannello" data-sale><h2>Ancora libere</h2><p class="sotto">Proposte di Claude da provare: diario di carta con adesivi, scontrino che si stampa, chat di famiglia, telecronaca sportiva, radiografia al neon.</p></section>
+      <section class="blocco pannello" data-sale><h2>Aggiungere un riferimento</h2><p class="sotto">Allega il video in chat con una riga su cosa ti piace. Claude lo studia e aggiunge qui la scheda dello stile.</p></section>`;
+  }}
+};
+
+/* ---------- movimento ---------- */
+let trigger = [];
+let cicli = [];
+function pulisci() { trigger.forEach(t => t.kill()); trigger = []; cicli.forEach(t => t.kill()); cicli = []; }
+function muovi(prima) {
+  const scena = $('#scena');
+  orologio();
+  if (!anima) return;
+  pulisci();
+  const lettereT = $$('[data-titolo] .lettera', scena);
+  if (prima && lettereT.length) G.from(lettereT, {yPercent: 90, rotate: 9, opacity: 0, duration: .7, ease: 'back.out(1.8)', stagger: .022});
+  const vent = $$('.ventaglio .carta', scena);
+  if (vent.length) {
+    const visibili = vent.filter(c => c.offsetParent), m = (visibili.length - 1) / 2;
+    const posa = i => ({rotate: (i - m) * 6.5, y: Math.pow(Math.abs(i - m), 1.6) * 6, zIndex: 10 - Math.round(Math.abs(i - m))});
+    visibili.forEach((c, i) => {
+      if (prima) G.fromTo(c, {x: (m - i) * 110, y: 190, rotate: 0, scale: .6, zIndex: 10 - Math.round(Math.abs(i - m))}, {x: 0, scale: 1, ...posa(i), duration: 1, delay: .1 + Math.abs(i - m) * .09, ease: 'back.out(1.4)'});
+      else G.set(c, posa(i));
+      c.onpointerenter = () => G.to(c, {y: posa(i).y - 30, rotate: 0, scale: 1.09, zIndex: 20, duration: .35, ease: 'power3.out'});
+      c.onpointerleave = () => G.to(c, {...posa(i), scale: 1, duration: .45, ease: 'power3.out'});
+    });
+    const apri = G.to(visibili, {x: i => (i - m) * 34, ease: 'none', scrollTrigger: {trigger: '.saluto', start: 'top top', end: '+=360', scrub: .6}});
+    trigger.push(apri.scrollTrigger);
+  }
+  if (prima) $$('[data-sale]', scena).forEach((el, i) => {
+    const t = G.from(el, {y: 60, scale: .94, rotate: i % 2 ? 1.4 : -1.4, duration: .7, ease: 'power3.out', scrollTrigger: {trigger: el, start: 'top 96%', once: true}});
+    trigger.push(t.scrollTrigger);
+  });
+  if (prima) $$('[data-conta]', scena).forEach(el => {
+    const fine = +el.dataset.conta, o = {v: 0};
+    G.to(o, {v: fine, duration: 1.3, ease: 'power2.out', scrollTrigger: {trigger: el, start: 'top 98%', once: true}, onUpdate: () => el.textContent = nf.format(Math.round(o.v))});
+  });
+  const griglia = $$('.griglia .carta:not([hidden])', scena);
+  if (griglia.length && prima) G.from(griglia.slice(0, 18), {y: 90, rotateX: -35, opacity: 0, duration: .65, ease: 'power3.out', stagger: {each: .045, from: 'start'}});
+  const film = $('.pellicola > div', scena);
+  if (film) { const t = G.fromTo(film, {x: 0}, {x: () => -Math.max(0, film.scrollWidth - innerWidth), ease: 'none', scrollTrigger: {trigger: film, start: 'top bottom', end: 'bottom top', scrub: .8, invalidateOnRefresh: true}}); trigger.push(t.scrollTrigger); }
+  const linea = $('.montaggio path', scena);
+  if (linea) {
+    let pallino = $('.montaggio circle', scena);
+    if (!pallino) { pallino = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); pallino.setAttribute('r', '6'); linea.parentNode.appendChild(pallino); }
+    const L = linea.getTotalLength(), o = {p: 0};
+    cicli.push(G.to(o, {p: 1, duration: 5, repeat: -1, ease: 'none', onUpdate() { if (!pallino.isConnected) return this.kill(); const q = linea.getPointAtLength(o.p * L); pallino.setAttribute('cx', q.x); pallino.setAttribute('cy', q.y); }}),
+      G.to(linea, {strokeDashoffset: -130, duration: 6, repeat: -1, ease: 'none'}));
+  }
+  if (prima) {
+    const uscite = $$('.uscita', scena);
+    if (uscite.length) G.from(uscite, {y: -220, x: () => G.utils.random(-160, 160), rotate: () => G.utils.random(-25, 25), scale: 1.4, opacity: 0, duration: .8, ease: 'back.out(1.3)', stagger: .05});
+    const aste = $$('.asta i', scena);
+    if (aste.length) G.from(aste, {scaleX: 0, duration: 1, ease: 'power4.out', stagger: .07, delay: .2});
+  }
+  ScrollTrigger.refresh();
+}
+
+/* ---------- conto alla rovescia ---------- */
+function orologio() {
+  const el = $('[data-fino]'); if (!el) return;
+  const s = Math.max(0, Math.floor((new Date(el.dataset.fino) - Date.now()) / 1000));
+  const v = [[Math.floor(s / 86400), 'giorni'], [Math.floor(s / 3600) % 24, 'ore'], [Math.floor(s / 60) % 60, 'minuti'], [s % 60, 'secondi']];
+  if (el.children.length !== 4) el.innerHTML = v.map(([n, t]) => `<div><b>${n}</b><span>${t}</span></div>`).join('');
+  else v.forEach(([n], i) => { const b = el.children[i].firstChild; if (b.textContent !== String(n)) { b.textContent = n; if (anima) G.from(b, {yPercent: -45, opacity: 0, duration: .35, ease: 'power2.out'}); } });
+}
+setInterval(orologio, 1000);
+
+/* ---------- navigazione ---------- */
+function disegna(prima = false) {
+  const scena = $('#scena');
+  const attivo = document.activeElement;
+  const tieni = !prima && attivo && scena.contains(attivo) && /INPUT|TEXTAREA|SELECT/.test(attivo.tagName);
+  if (tieni) { S.rimandato = true; return; }
+  const bozze = {};
+  if (!prima) $$('input[id],textarea[id],select[id]:not([data-fase])', scena).forEach(e => bozze[e.id] = e.value);
+  scena.innerHTML = VISTE[S.vista].html();
+  Object.entries(bozze).forEach(([id, v]) => { const e = document.getElementById(id); if (e && v) e.value = v; });
+  muovi(prima);
+}
+function pillola(subito) {
+  const a = $(`.voci a[href="#${S.vista}"]`); if (!a) return;
+  const p = $('.pillola'), geo = {x: a.offsetLeft, y: a.offsetTop, width: a.offsetWidth, height: a.offsetHeight};
+  if (anima && !subito) G.to(p, {...geo, duration: .55, ease: 'elastic.out(1,.75)'});
+  else if (G) G.set(p, geo);
+  else Object.assign(p.style, {left: geo.x + 'px', top: geo.y + 'px', width: geo.width + 'px', height: geo.height + 'px'});
+  const v = $('.voci'); if (v.scrollWidth > v.clientWidth) v.scrollTo({left: a.offsetLeft - v.clientWidth / 2 + a.offsetWidth / 2, behavior: calmo ? 'auto' : 'smooth'});
+}
+function vai() {
+  const nuova = VISTE[location.hash.slice(1)] ? location.hash.slice(1) : 'oggi';
+  if (nuova === S.vista) return;
+  const primo = !S.vista; S.vista = nuova;
+  $$('.voci a').forEach(a => a.toggleAttribute('aria-current', false));
+  const a = $(`.voci a[href="#${nuova}"]`); if (a) a.setAttribute('aria-current', 'page');
+  pillola(primo);
+  const cambia = () => { scrollTo(0, 0); disegna(true); ascolta(); };
+  const sip = $('.sipario');
+  if (primo || !anima) return cambia();
+  $('span', sip).textContent = VISTE[nuova].nome;
+  G.killTweensOf([sip, $('span', sip)]);
+  G.timeline()
+    .set(sip, {visibility: 'visible'})
+    .fromTo(sip, {clipPath: 'inset(100% 0% 0% 0%)'}, {clipPath: 'inset(0% 0% 0% 0%)', duration: .34, ease: 'power3.in'})
+    .fromTo($('span', sip), {y: 70, rotate: 6}, {y: 0, rotate: 0, duration: .3, ease: 'power3.out'}, '-=.12')
+    .add(cambia, '+=.08')
+    .to(sip, {clipPath: 'inset(0% 0% 100% 0%)', duration: .42, ease: 'power3.inOut'})
+    .set(sip, {visibility: 'hidden'});
+}
+
+/* ---------- scheda del reel ---------- */
+let tornaA = null;
+function apri(id, da) {
+  const r = reelDi(id); if (!r) return;
+  tornaA = da;
+  const s = $('#scheda'), ig = r.ig;
+  s.innerHTML = `<button class="bottone chiudi" data-chiudi>Chiudi</button>
+    <div><video src="v/${encodeURIComponent(r.id)}.mp4" poster="${cop(r)}" controls playsinline preload="metadata"></video><p class="nota" style="margin-top:8px">Anteprima leggera. Il file in alta qualità è nell'archivio: ${esc(r.id)}.mp4</p></div>
+    <div style="min-width:0">${distintivo(r)}<h2 style="margin-top:8px">${esc(r.title)}</h2><p class="nota">${esc(r.serie)} · ${r.dur} secondi${r.creato ? ' · creato il ' + esc(r.creato.split('-').reverse().join('/')) : ''}</p>
+      ${r.nota ? `<p class="nota">${esc(r.nota)}</p>` : ''}
+      ${ig ? `<p style="margin-top:10px"><b>${nf.format(ig.views)}</b> visualizzazioni · <b>${ig.comments}</b> commenti · <b>${ig.saves}</b> salvataggi · <b>${ig.shares}</b> condivisioni</p>` : ''}
+      ${r.caption ? `<pre>${esc(r.caption)}</pre>` : '<pre>Caption non ancora scritta.</pre>'}
+      <div class="riga">${r.caption ? `<button class="bottone pieno" data-copia-caption="${esc(r.id)}">Copia caption</button>` : ''}
+      ${ig && /^https:\/\//.test(ig.url) ? `<a class="bottone" href="${esc(ig.url)}" target="_blank" rel="noopener">Apri su Instagram</a>` : ''}</div>
+      <label class="nota" for="sel-stato" style="display:block;margin-top:14px">Stato</label>
+      <select class="campo" id="sel-stato" data-stato="${esc(r.id)}">${Object.entries(STATI).map(([k, v]) => `<option value="${k}"${k === statoDi(r) ? ' selected' : ''}>${v}</option>`).join('')}</select></div>`;
+  $('#velo').hidden = false; document.body.style.overflow = 'hidden';
+  if (anima) {
+    G.fromTo('#velo', {backgroundColor: 'rgba(15,8,30,0)'}, {backgroundColor: 'rgba(15,8,30,.55)', duration: .3});
+    G.fromTo(s, {xPercent: 100, rotate: 3}, {xPercent: 0, rotate: 0, duration: .55, ease: 'power4.out'});
+    G.from($$(':scope > div > *', s), {y: 30, opacity: 0, duration: .45, stagger: .045, delay: .18});
+  }
+  $('.chiudi', s).focus();
+}
+function chiudi() {
+  const v = $('#velo'); if (v.hidden) return;
+  const fine = () => { v.hidden = true; $('#scheda').innerHTML = ''; document.body.style.overflow = ''; if (tornaA && tornaA.isConnected) tornaA.focus(); };
+  if (anima) G.to('#scheda', {xPercent: 100, duration: .3, ease: 'power3.in', onComplete: fine}); else fine();
+}
+
+/* ---------- salvataggi ---------- */
+const nuovoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+async function scrivi(azione) {
+  if (!S.db) { avvisa('Qui non posso salvare: apri la pagina da Claude con il tuo accesso'); return false; }
+  try { await azione(); return true; }
+  catch (e) { avvisa('Salvataggio non riuscito: ' + (e && e.message || 'riprova')); return false; }
+}
+function cambiaStato(id, stato) {
+  return scrivi(() => S.db.doc('stato/' + id).set({stato})).then(ok => ok && avvisa('Stato salvato: ' + STATI[stato]));
+}
+async function sviluppa(id) {
+  const i = S.idee.find(x => x.id === id); if (!i) return;
+  if (!S.sample) return avvisa('Claude non è disponibile in questa vista');
+  const box = () => $(`[data-livelli="${CSS.escape(id)}"]`);
+  const b = box(); if (b) { b.hidden = false; b.textContent = 'Claude sta scrivendo…'; }
+  const prompt = `Sei l'autore dei reel di un personal trainer italiano. Pubblico principale: donne 30-50 con poco tempo.
+Sviluppa l'idea qui sotto in italiano parlato, frasi brevi. Niente prezzi, promesse garantite, testimonianze o dati inventati. Il personaggio è di fantasia.
+Rispondi in testo semplice, senza markdown:
+TRE APERTURE (max 12 parole ciascuna, comprensibili senza audio)
+SCENA (ora, luogo, oggetto, gesto, battuta)
+DOMANDA APERTA
+PERSONAGGIO E URGENZA
+COSA SI PERDE E COSA VUOLE
+RE-HOOK
+VALORE (una sola idea)
+CHIUSURA
+INVITO (una sola richiesta)
+IDENTITÀ VISIVA (diversa da: foglio bianco, di casa di sera, laboratorio, fumetto)
+L'idea: ${JSON.stringify(i.testo)}`;
+  try {
+    const r = await S.sample(prompt, {modelTier: 'default', cache: false, onText: ({text}) => { const x = box(); if (x) { x.hidden = false; x.textContent = text; } }});
+    await scrivi(() => S.db.doc('idee/' + id).update({livelli: r.text}));
+  } catch (e) {
+    const x = box(); if (x) x.textContent = e && e.code === 'rate_limited' ? 'Troppe richieste, riprova tra poco.' : 'Claude non ha risposto. Riprova.';
+  }
+}
+
+/* ---------- eventi ---------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-reel],[data-chiudi],[data-filtro],[data-mese],[data-approva],[data-richiesta],[data-copia-caption],[data-sviluppa],[data-copia-idea],[data-togli-idea],[data-togli-contatto]');
+  if (e.target.id === 'velo') return chiudi();
+  if (!t) return;
+  const d = t.dataset;
+  if (d.chiudi !== undefined) return chiudi();
+  if (d.reel) return apri(d.reel, t);
+  if (d.filtro) {
+    S.filtro = d.filtro;
+    $$('[data-filtro]').forEach(c => c.setAttribute('aria-pressed', c.dataset.filtro === S.filtro));
+    const carte = $$('.griglia .carta'), stato = anima ? Flip.getState(carte) : null;
+    carte.forEach(c => c.hidden = S.filtro !== 'Tutti' && c.dataset.serie !== S.filtro);
+    if (stato) Flip.from(stato, {duration: .6, ease: 'power3.inOut', stagger: .012, absolute: true,
+      onEnter: el => G.fromTo(el, {opacity: 0, scale: .5, rotate: -8}, {opacity: 1, scale: 1, rotate: 0, duration: .5}),
+      onLeave: el => G.to(el, {opacity: 0, scale: .5, duration: .35}), onComplete: () => ScrollTrigger.refresh()});
+    return;
+  }
+  if (d.mese) { S.mese = new Date(S.mese.getFullYear(), S.mese.getMonth() + +d.mese, 1); disegna(true); ascolta(); return; }
+  if (d.approva) return cambiaStato(d.approva, 'approvato');
+  if (d.richiesta) {
+    const r = reelDi(d.richiesta), q = document.getElementById('q-' + r.id).value;
+    if (!q) return avvisa('Scegli prima giorno e ora');
+    if (new Date(q) < new Date()) return avvisa('Quella data è già passata');
+    const [g, h] = q.split('T');
+    return copia(`Programma su Instagram il reel "${r.title}" (${r.id}.mp4) il ${g.split('-').reverse().join('/')} alle ${h}, con la caption approvata e l'etichetta contenuto AI.`, 'Richiesta copiata: incollala nella chat con Claude');
+  }
+  if (d.copiaCaption) return copia(reelDi(d.copiaCaption).caption, 'Caption copiata');
+  if (d.sviluppa) return sviluppa(d.sviluppa);
+  if (d.copiaIdea) { const i = S.idee.find(x => x.id === d.copiaIdea); return copia(i.testo + (i.livelli ? '\n\n' + i.livelli : ''), 'Idea copiata'); }
+  if (d.togliIdea || d.togliContatto) {
+    if (!t.dataset.sicuro) { t.dataset.sicuro = 1; const prima = t.textContent; t.textContent = 'Tocca ancora per eliminare'; setTimeout(() => { delete t.dataset.sicuro; t.textContent = prima; }, 3000); return; }
+    return scrivi(() => d.togliIdea ? S.db.doc('idee/' + d.togliIdea).delete() : S.mia.doc(d.togliContatto).delete());
+  }
+});
+document.addEventListener('change', e => {
+  const d = e.target.dataset;
+  if (d.stato) cambiaStato(d.stato, e.target.value);
+  if (d.fase) { const c = S.contatti.find(x => x.id === d.fase); if (c) { const fase = e.target.value; e.target.blur(); scrivi(() => S.mia.doc(c.id).update({fase})); } }
+});
+document.addEventListener('submit', async e => {
+  e.preventDefault();
+  if (e.target.id === 'pensa') {
+    const testo = $('#idea').value.trim(); if (!testo) return avvisa('Scrivi prima una frase');
+    const id = nuovoId(), vuole = e.submitter && e.submitter.name === 'sviluppa';
+    const ok = await scrivi(() => S.db.doc('idee/' + id).set({testo, stile: 'Idea', livelli: '', creato: Date.now()}));
+    if (!ok) return;
+    S.bozzaIdea = ''; const i = $('#idea'); if (i) { i.value = ''; i.blur(); }
+    if (!S.idee.some(x => x.id === id)) S.idee.push({id, testo, stile: 'Idea', livelli: '', creato: Date.now()});
+    avvisa('Idea salvata');
+    if (vuole) { location.hash = 'idee'; setTimeout(() => sviluppa(id), anima ? 900 : 100); }
+  }
+  if (e.target.id === 'nuovo-contatto') {
+    if (!S.mia) return avvisa('Qui non posso salvare: apri la pagina da Claude con il tuo accesso');
+    const c = {nome: $('#cn').value.trim(), handle: $('#ch').value.trim(), parola: $('#cp').value, prossimo: $('#cd').value, nota: $('#co').value.trim(), fase: 'Nuovo', creato: Date.now()};
+    if (!c.nome) return;
+    const f = e.target;
+    if (await scrivi(() => S.mia.doc(nuovoId()).set(c))) { f.reset(); document.activeElement.blur(); disegna(); avvisa('Contatto aggiunto'); }
+  }
+});
+document.addEventListener('input', e => { if (e.target.id === 'idea') S.bozzaIdea = e.target.value; });
+document.addEventListener('focusout', () => setTimeout(() => { if (S.rimandato) { S.rimandato = false; disegna(); } }, 200));
+addEventListener('keydown', e => { if (e.key === 'Escape') chiudi(); });
+addEventListener('hashchange', () => { chiudi(); vai(); });
+addEventListener('resize', () => pillola(true));
+
+/* carte che si inclinano sotto il puntatore */
+if (anima && matchMedia('(hover: hover)').matches) {
+  document.addEventListener('pointermove', e => {
+    const c = e.target.closest && e.target.closest('.griglia .carta, .identita .pannello'); if (!c) return;
+    const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+    G.to(c, {rotateY: x * 14, rotateX: -y * 12, y: -8, transformPerspective: 800, duration: .4, ease: 'power2.out'});
+    c.onpointerleave = () => G.to(c, {rotateY: 0, rotateX: 0, y: 0, duration: .6, ease: 'elastic.out(1,.6)'});
+  });
+  $$('.luce i').forEach((l, i) => G.to(l, {x: () => G.utils.random(-120, 120), y: () => G.utils.random(-90, 90), scale: () => G.utils.random(.85, 1.2), duration: 9 + i * 3, repeat: -1, repeatRefresh: true, yoyo: true, ease: 'sine.inOut'}));
+}
+
+/* ---------- Metricool in diretta (sola lettura) ---------- */
+const fermate = [];
+const leggi = p => typeof p === 'string' ? JSON.parse(p) : p;
+const chiesti = new Set();
+function ascolta() {
+  if (!S.mcp) return;
+  const due = n => String(n).padStart(2, '0');
+  const guarda = (chiave, tool, input, fai) => {
+    if (chiesti.has(chiave)) return; chiesti.add(chiave);
+    fermate.push(S.mcp.watchTool(MC, tool, input, ev => {
+      if (ev.type !== 'data') return;
+      try { fai(leggi(ev.result.payload)); } catch (e) { /* risposta in un formato diverso: restano i dati salvati */ }
+    }));
+  };
+  const m = S.mese, ultimo = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate(), base = `${m.getFullYear()}-${due(m.getMonth() + 1)}`;
+  guarda('cal' + base, 'getScheduledPosts', {brandId: BRAND, fromDate: `${base}-01T00:00:00+01:00`, toDate: `${base}-${ultimo}T23:59:00+01:00`, timezone: 'Europe/Rome'}, j => {
+    if (!j || !Array.isArray(j.data)) return;
+    const nuovi = j.data.map(p => {
+      const date = p.publicationDate.dateTime.slice(0, 16), titolo = String(p.text || 'Senza testo').split('\n')[0].slice(0, 90);
+      const noto = D.programmati.find(x => x.date === date);
+      const ig = (p.providers || []).find(x => x.network === 'instagram') || {};
+      return {date, title: titolo, reel: noto ? noto.reel : null, uscito: ig.status === 'PUBLISHED', url: ig.publicUrl || ''};
+    });
+    S.programmati = S.programmati.filter(p => !p.date.startsWith(base)).concat(nuovi);
+    S.diretta.cal = true;
+    if (['calendario', 'oggi'].includes(S.vista)) disegna();
+  });
+  guarda('numeri', 'getAnalyticsDataByMetrics', {brandId: BRAND, from: '2026-09-01T00:00:00+02:00', to: new Date(Date.now() + 86400000).toISOString().slice(0, 10) + 'T00:00:00+01:00',
+    metrics: ['IGRE02', 'IGRE03', 'IGRE06', 'IGRE23', 'IGRE11', 'IGRE07', 'IGRE10', 'IGRE12', 'IGRE21']}, j => {
+    const cols = j.headers[0].columns, num = v => Math.round(+v || 0);
+    if (!j.rows.length) return;
+    S.posts = j.rows.map(r => {
+      const d = Object.fromEntries(cols.map((c, i) => [c, r[i]])), t = String(d.IGRE02);
+      return {date: `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)}T${t.slice(8, 10)}:${t.slice(10, 12)}`, title: String(d.IGRE03 || 'Senza testo').trim().split('\n')[0].slice(0, 90) || 'Senza testo',
+        url: d.IGRE06, views: num(d.IGRE23), reach: num(d.IGRE11), comments: num(d.IGRE07), likes: num(d.IGRE10), saves: num(d.IGRE12), shares: num(d.IGRE21)};
+    });
+    S.diretta.numeri = true;
+    if (['numeri', 'calendario'].includes(S.vista)) disegna();
+  });
+}
+
+/* ---------- avvio ---------- */
+function riparti(stato) {
+  if (stato) { S.bozzaIdea = stato.bozzaIdea || ''; S.filtro = stato.filtro || 'Tutti'; }
+  vai();
+}
+if (window.claude && window.claude.hot) {
+  window.claude.hot.snapshot && window.claude.hot.snapshot(() => ({bozzaIdea: S.bozzaIdea, filtro: S.filtro}));
+  window.claude.hot.ready ? window.claude.hot.ready(riparti) : riparti(window.claude.hot.data);
+} else riparti();
+document.fonts && document.fonts.ready.then(() => pillola(true));
+
+(async () => {
+  const c = window.claude; if (!c || !c.use) return;
+  c.use('sample').then(s => S.sample = s);
+  c.use('mcp').then(m => { S.mcp = m; ascolta(); });
+  const db = await c.use('db'); if (!db) return;
+  S.db = db;
+  const docs = q => q.docs.map(d => ({id: d.id, ...d.data()}));
+  const errore = () => avvisa('Non riesco a leggere i dati salvati');
+  db.collection('stato').onSnapshot(q => { S.stati = Object.fromEntries(docs(q).map(d => [d.id, d])); disegna(); }, errore);
+  db.collection('idee').onSnapshot(q => { S.idee = docs(q); if (['idee', 'oggi'].includes(S.vista)) disegna(); }, errore);
+  const user = await c.use('user'); if (!user) return;
+  const io = await user.id(); if (!io) return;
+  S.mia = db.collection(`data/users/${io}/lists/contatti`);
+  S.mia.onSnapshot(q => {
+    const stato = anima && S.vista === 'contatti' ? Flip.getState('.persona') : null;
+    S.contatti = docs(q);
+    if (S.vista === 'contatti') { disegna(); if (stato && !S.rimandato) Flip.from(stato, {targets: '.persona', duration: .6, ease: 'power3.inOut', scale: true}); }
+  }, errore);
+})();
