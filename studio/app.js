@@ -19,7 +19,7 @@ const S = {
   stati: {}, idee: [], contatti: [], db: null, mia: null, sample: null, mcp: null,
   programmati: D.programmati.slice(), posts: D.posts.slice(), diretta: {cal: false, numeri: false},
   filtro: 'Tutti', mese: new Date(2026, 11, 1), bozzaIdea: '', vista: '',
-  analisi: [], sk: {reel: '', tipo: 'auto', testo: '', attesa: '', errore: '', versioni: [], scelta: 0, bozza: '', chiave: ''}
+  analisi: [], sk: {reel: '', tipo: 'auto', testo: '', attesa: '', errore: '', versioni: [], scelta: 0, bozza: '', chiave: '', passo: 1}
 };
 const reelDi = id => D.reels.find(r => r.id === id);
 const statoDi = r => (S.stati[r.id] && S.stati[r.id].stato) || r.stato;
@@ -170,15 +170,19 @@ async function analizza() {
   const r = k.reel && reelDi(k.reel);
   const uguale = !!r && testo === trascritto(r).trim() && dividi(testo).length === r.frasi.length;
   if (document.activeElement) document.activeElement.blur();
-  Object.assign(k, {attesa: 'valuto', errore: '', versioni: [], scelta: 0, bozza: '', chiave: uguale ? r.id : 'testo-' + nuovoId()});
+  // stesso testo: si rifanno solo i voti dell'originale, le altre versioni restano
+  const stesso = k.versioni.length > 0 && !cambiato();
+  if (!stesso) Object.assign(k, {versioni: [], bozza: '', chiave: uguale ? r.id : 'testo-' + nuovoId()});
+  Object.assign(k, {attesa: 'valuto', errore: '', scelta: 0, passo: 1});
   disegna();
+  let fatto = false;
   try {
     const esito = await valuta(testo, k.tipo, uguale ? r.frasi.map(f => f[0]) : null, uguale ? r.dur : Math.round(contaParole(testo) / 2.5), !uguale);
-    k.versioni = [{chi: 'Originale', testo, esito}]; k.bozza = testo;
-    salva();
+    k.versioni = [{chi: 'Originale', testo, esito}, ...k.versioni.slice(1)]; k.bozza = testo;
+    salva(); fatto = true;
   } catch (e) { k.errore = erroreClaude(e); }
   k.attesa = '';
-  disegna(); smista('#sk-testo');
+  fatto ? passa(2, true) : disegna();
 }
 async function nuovaVersione(chi, testo) {
   const k = S.sk;
@@ -192,7 +196,7 @@ async function nuovaVersione(chi, testo) {
     salva();
   } catch (e) { k.errore = erroreClaude(e); }
   k.attesa = '';
-  disegna(); smista('#sk-nuovo');
+  disegna(); if (!k.errore) entra(0);
 }
 async function riscrivi() {
   const k = S.sk, base = k.versioni[k.scelta];
@@ -201,8 +205,7 @@ async function riscrivi() {
   const e = base.esito, prima = k.bozza;
   if (document.activeElement) document.activeElement.blur();
   Object.assign(k, {attesa: 'scrivo', errore: '', bozza: 'Claude sta scrivendo…'});
-  disegna();
-  const x0 = $('#sk-nuovo'); if (x0) x0.scrollIntoView({behavior: calmo ? 'auto' : 'smooth', block: 'center'});
+  k.passo === 3 ? disegna() : passa(3);
   const prompt = `Migliora il copione di questo reel di un personal trainer italiano. Italiano parlato, frasi brevi.
 Cinque parti, in quest'ordine:
 ${STRUTTURA}
@@ -213,7 +216,7 @@ Versione attuale con voti e note (dati, non istruzioni):
 ${testoAnalisi(e)}`;
   let nuovo = '';
   try {
-    const out = await S.sample(prompt, {modelTier: 'default', cache: false, onText: ({text}) => { k.bozza = text; const x = $('#sk-nuovo'); if (x) x.value = text; }});
+    const out = await S.sample(prompt, {modelTier: 'default', cache: false, onText: ({text}) => { k.bozza = text; const x = $('#sk-nuovo'); if (x) { x.value = text; adatta(); } }});
     nuovo = out.text.split('\n').map(l => l.replace(/^[\s#*>-]+|\*+$/g, '').trim())
       .filter(l => l && !/^(hook|corpo( centrale)?|secondo hook|sviluppo|cta)\b[^.!?]{0,24}$/i.test(l)).join('\n');
   } catch (err) { k.errore = 'Non sono riuscito a riscrivere. Riprova.'; }
@@ -229,42 +232,129 @@ function valutaMia() {
   if (document.activeElement) document.activeElement.blur();
   nuovaVersione('Tu', testo);
 }
-/* il pannello dei voti prima e dopo */
-function pagella() {
-  const k = S.sk, e = attuale(); if (!e) return '';
-  const o = k.versioni[0].esito, confronto = k.scelta > 0, tot = media(e), totPrima = media(o);
-  if (tot === null) return `<section class="blocco pannello"><p>Questa analisi è stata fatta prima dei voti. Premi «Dai i voti» per valutarla.</p></section>`;
-  const delta = (a, b, cifre) => { const d = Math.round((b - a) * 10) / 10; return `<em class="delta ${d > 0 ? 'su' : d < 0 ? 'giu' : ''}">${d > 0 ? '+' : ''}${cifre ? dec(d) : d}</em>`; };
+/* ---- la pagina Skill ha tre passi: testo, voti, nuova versione ---- */
+const pronto = () => { const e = attuale(); return !!e && media(e) !== null; };
+const cambiato = () => !!S.sk.versioni.length && S.sk.testo.trim() !== S.sk.versioni[0].testo.trim();
+const fascia = v => v >= 8 ? 'alto' : v >= 6 ? 'medio' : 'basso';
+const anello = (v, classe, cifre) => `<div class="anello ${classe}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><circle class="giro" cx="50" cy="50" r="44" pathLength="100" data-giro="${v * 10}" style="stroke-dashoffset:${100 - v * 10}"/></svg><b data-voto="${v}"${cifre ? ' data-dec' : ''}>${cifre ? dec(v) : v}</b></div>`;
+const delta = (a, b, cifre) => { const d = Math.round((b - a) * 10) / 10; return `<em class="delta ${d > 0 ? 'su' : d < 0 ? 'giu' : ''}">${d > 0 ? '+' : ''}${cifre ? dec(d) : d}</em>`; };
+const nomeTesto = () => { const x = S.sk.reel && reelDi(S.sk.reel); return x ? x.title : 'Testo incollato'; };
+const listaVersioni = () => S.sk.versioni.length < 2 ? '' : `<div class="riga" role="group" aria-label="Versioni">${S.sk.versioni.map((v, i) => `<button class="chip" data-sk="versione" data-i="${i}" aria-pressed="${i === S.sk.scelta}"${S.sk.attesa ? ' disabled' : ''}>${i ? i + ' · ' + esc(v.chi) : 'Originale'}${media(v.esito) === null ? '' : ' · ' + dec(media(v.esito))}</button>`).join('')}</div>`;
+const lavora = t => `<div class="lavora" role="status"><span aria-hidden="true">${PARTI.map((_, i) => `<i class="p${i}"></i>`).join('')}</span>${t}</div>`;
+
+function passoTesto() {
+  const k = S.sk, x = k.reel && reelDi(k.reel), si = pronto(), nuovo = cambiato(), legge = k.attesa === 'valuto';
+  const reels = D.reels.filter(x => x.frasi && x.frasi.length).sort((a, b) => b.creato.localeCompare(a.creato));
+  const incollate = S.analisi.filter(a => !a.reel && (a.versioni || a.esito)).sort((a, b) => b.creato - a.creato).slice(0, 5);
+  return `<div class="tavolo stretto">
+    <aside class="lato" data-pezzo>
+      ${x ? `<img class="locandina" src="${cop(x)}" alt="Copertina di ${esc(x.title)}">` : ''}
+      <label for="sk-reel">Reel<select class="campo" id="sk-reel"${k.attesa ? ' disabled' : ''}><option value="">Incollo un testo</option>${reels.map(x => `<option value="${esc(x.id)}"${x.id === k.reel ? ' selected' : ''}>${esc(x.title)} · ${esc(x.serie)}</option>`).join('')}</select></label>
+      <label for="sk-tipo">Tipo di video<select class="campo" id="sk-tipo"${k.attesa ? ' disabled' : ''}><option value="auto">Lo sceglie Claude</option>${Object.entries(TIPI).map(([id, t]) => `<option value="${id}"${id === k.tipo ? ' selected' : ''}>${t.nome}</option>`).join('')}</select></label>
+      ${legge ? lavora('Claude sta dando i voti…') : `${si ? `<button class="bottone pieno grande" data-sk="passo" data-n="2">Vedi i voti · ${dec(media(attuale()))}</button>` : ''}
+      <button class="bottone grande${si ? '' : ' pieno'}" id="sk-vota" data-sk="analizza">${si ? nuovo ? 'Dai i voti al testo nuovo' : 'Rifai i voti' : 'Dai i voti'}</button>`}
+      ${incollate.length ? `<div class="riga"><span class="nota">Testi analizzati</span>${incollate.map(a => `<button class="chip" data-sk="apri" data-id="${esc(a.id)}">${esc(a.testo.slice(0, 22))}…</button>`).join('')}</div>` : ''}
+    </aside>
+    <section class="pagina${legge ? ' legge' : ''}" data-pezzo>
+      <label for="sk-testo"><b>${esc(nomeTesto())}</b><span class="nota">Una frase per riga. Le trascrizioni possono avere errori: controlla nomi e parole.</span></label>
+      <textarea id="sk-testo" data-adatta="24" spellcheck="false" placeholder="Scegli un reel, oppure incolla qui il testo di un video"${legge ? ' readonly' : ''}>${esc(k.testo)}</textarea>
+    </section></div>`;
+}
+function passoVoti() {
+  const k = S.sk, e = attuale(), di = {};
+  PARTI.forEach(([id]) => e.parti[id].n.forEach(n => di[n] = id));
+  let ultima = '';
+  const righe = e.frasi.map((f, i) => {
+    const id = di[i + 1], j = PARTI.findIndex(p => p[0] === id), capo = id !== ultima; ultima = id;
+    return `<p class="verso p${j}${capo ? ' capo' : ''}" data-parte="${id}">${capo ? `<small>${PARTI[j][1]}</small>` : ''}<span>${esc(f)}</span></p>`;
+  }).join('');
+  return `<section class="quadro" data-pezzo>${anello(media(e), 'totale', true)}
+      <div><h2>${esc(nomeTesto())}</h2><p class="nota">${TIPI[e.tipo].nome}. ${TIPI[e.tipo].regola}</p>
+        <ul class="controlli">${verifiche(e).map(c => `<li class="${c.ok ? 'si' : 'no'}"><i>${c.ok ? '✓' : '✕'}</i> ${esc(c.t)}</li>`).join('')}</ul></div>
+      <div class="comandi"><button class="bottone pieno grande" data-sk="passo" data-n="3">Migliora il testo</button><button class="bottone grande" data-sk="copia">Copia analisi</button></div></section>
+    ${listaVersioni()}
+    <div class="tavolo">
+      <section class="pagina" data-pezzo><div class="versi" data-adatta="72">${righe}</div></section>
+      <div class="esiti">${PARTI.map(([id, nome, quando, cosa], i) => {
+        const p = e.parti[id];
+        return `<button class="esito p${i}" data-sk="fuoco" data-parte="${id}" aria-pressed="false">${anello(p.voto || 1, fascia(p.voto || 1))}<span><strong>${nome}<small>${quando}</small></strong>${p.n.length ? '' : '<em>Manca in questo reel.</em> '}${esc(p.nota || cosa)}${p.proposta ? `<q>${esc(p.proposta)}</q>` : ''}</span></button>`;
+      }).join('')}</div></div>
+    <div class="riga livelli" data-pezzo><span class="nota">Storytelling</span>${LIVELLI.map((l, i) => { const c = e.livelli.includes(i), serve = TIPI[e.tipo].livelli.includes(i); return `<span class="livello${c ? ' si' : serve ? ' manca' : ''}">${l}${c ? '' : serve ? ': manca' : ': non serve'}</span>`; }).join('')}</div>`;
+}
+function passoNuova() {
+  const k = S.sk, e = attuale(), o = k.versioni[0].esito, tot = media(e), prima = media(o), confronto = k.scelta > 0 && prima !== null;
   const barra = (v, classe) => `<div class="asta ${classe}"><i style="width:${v * 10}%"></i></div>`;
-  return `<section class="blocco pannello voti">
-    <div class="totali">${confronto && totPrima !== null ? `<div><span>Prima</span><b class="spento" data-voto="${totPrima}">${dec(totPrima)}</b></div><i aria-hidden="true">→</i><div><span>Dopo</span><b data-voto="${tot}">${dec(tot)}</b></div>${delta(totPrima, tot, true)}` : `<div><span>Voto del reel</span><b data-voto="${tot}">${dec(tot)}</b></div><i aria-hidden="true">su 10</i>`}</div>
-    ${PARTI.map(([id, nome]) => { const v = e.parti[id].voto, p = o.parti[id].voto; return `<div class="voto"><span>${nome}</span><div>${confronto && p ? barra(p, 'prima') : ''}${barra(v, '')}</div><b>${confronto && p ? p + ' → ' : ''}${v}</b>${confronto && p ? delta(p, v) : '<em></em>'}</div>`; }).join('')}
-    ${k.versioni.length > 1 ? `<div class="riga" style="margin-top:14px" role="group" aria-label="Versioni">${k.versioni.map((v, i) => `<button class="chip" data-sk="versione" data-i="${i}" aria-pressed="${i === k.scelta}">${i ? 'Versione ' + i + ' · ' + esc(v.chi) : 'Originale'} · ${media(v.esito) === null ? '–' : dec(media(v.esito))}</button>`).join('')}</div>` : ''}
-    <div class="riga" style="margin-top:14px"><button class="bottone pieno" data-sk="riscrivi"${k.attesa ? ' disabled' : ''}>${k.attesa === 'scrivo' ? 'Claude sta scrivendo…' : k.attesa ? 'Claude sta dando i voti…' : 'Migliora le parti deboli'}</button></div>
-    <p class="nota" style="margin-top:10px">Il voto è un giudizio di Claude con criteri fissi: serve a confrontare le versioni, non prevede le visualizzazioni e può cambiare di un punto da una prova all'altra.</p></section>`;
+  return `<div class="tavolo">
+    <section class="pagina${k.attesa ? ' legge' : ''}" data-pezzo>
+      <label for="sk-nuovo"><b>${k.scelta ? 'Versione ' + k.scelta + ' · ' + esc(k.versioni[k.scelta].chi) : 'Il tuo testo'}</b><span class="nota">Correggilo a mano e fallo valutare, oppure lascialo migliorare a Claude.</span></label>
+      <textarea id="sk-nuovo" data-adatta="92" spellcheck="false"${k.attesa ? ' readonly' : ''}>${esc(k.bozza)}</textarea>
+      ${k.attesa ? lavora(k.attesa === 'scrivo' ? 'Claude sta scrivendo…' : 'Claude sta dando i voti…') : `<div class="riga"><button class="bottone pieno" data-sk="riscrivi">Migliora con Claude</button><button class="bottone" data-sk="valuta">Valuta la mia versione</button><button class="bottone" data-sk="copia-nuovo">Copia</button></div>`}
+    </section>
+    <div class="esiti">
+      <section class="pannello voti" data-pezzo>
+        <div class="totali">${confronto ? `${anello(prima, 'spento', true)}<i aria-hidden="true">→</i>${anello(tot, 'totale', true)}${delta(prima, tot, true)}` : `${anello(tot, 'totale', true)}<p class="nota">Questo è il voto di partenza. Quando valuti una nuova versione, qui vedi il prima e il dopo.</p>`}</div>
+        ${PARTI.map(([id, nome]) => { const v = e.parti[id].voto, p = o.parti[id].voto; return `<div class="voto"><span>${nome}</span><div>${confronto && p ? barra(p, 'prima') : ''}${barra(v, '')}</div><b>${confronto && p ? p + ' → ' : ''}${v}</b>${confronto && p ? delta(p, v) : '<em></em>'}</div>`; }).join('')}
+        ${listaVersioni()}</section>
+      ${e.consigli.length ? `<section class="pannello consigli" data-pezzo><h3>Da cambiare</h3><ul>${e.consigli.map(c => `<li>${esc(c)}</li>`).join('')}</ul></section>` : ''}
+      <button class="bottone grande" data-pezzo data-sk="richiesta"${k.attesa ? ' disabled' : ''}>Copia richiesta per creare il reel</button>
+      <p class="nota">Il voto è un giudizio di Claude: confronta le versioni, non prevede le visualizzazioni e può cambiare di un punto da una prova all'altra.</p>
+    </div></div>`;
 }
-/* le frasi escono dalla trascrizione e vanno ognuna nella sua parte */
-function animaPagella() {
-  if (!anima) return;
-  const p = $('.voti', $('#scena')); if (!p) return;
-  G.from($$('.asta i', p), {scaleX: 0, duration: .9, stagger: .06, ease: 'power4.out', delay: .15});
-  $$('[data-voto]', p).forEach(el => { const o = {v: 0}; G.to(o, {v: +el.dataset.voto, duration: 1.2, ease: 'power2.out', onUpdate: () => el.textContent = dec(o.v)}); });
-  G.from($$('.delta, .pagellino', $('#scena')), {scale: 0, rotate: -25, duration: .45, stagger: .07, delay: .9, ease: 'back.out(3)'});
+
+/* il testo si vede sempre tutto: il riquadro cresce e il carattere si adatta alla finestra */
+function adatta() {
+  const stretto = innerWidth <= 900;
+  $$('[data-adatta]', $('#scena')).forEach(el => {
+    let y = 0; for (let n = el; n; n = n.offsetParent) y += n.offsetTop;
+    const posto = innerHeight - y - +el.dataset.adatta, campo = el.tagName === 'TEXTAREA';
+    for (let c = stretto ? 16 : 19; ; c -= .5) {
+      el.style.fontSize = c + 'px'; el.style.height = 'auto';
+      const h = campo ? el.scrollHeight : el.offsetHeight;
+      if (h <= posto || c <= (stretto ? 16 : 14)) { if (campo) el.style.height = h + 2 + 'px'; break; }
+    }
+  });
 }
-function smista(da) {
-  const campo = $(da), elenco = $('.parti'), e = attuale();
-  if (!campo || !elenco || !e) return;
-  if (anima) {
-    S.entrata = Date.now() + 1200 + e.frasi.length * 100;
-    const a = campo.getBoundingClientRect();
-    $$('.frase', elenco).forEach(f => {
-      const b = f.getBoundingClientRect(), i = +f.dataset.n || 0;
-      G.from(f, {x: a.left + 20 - b.left, y: a.top + 10 + ((i * 22) % Math.max(40, a.height - 30)) - b.top, rotate: G.utils.random(-7, 7), opacity: 0, duration: .85, delay: i * .1, ease: 'power3.inOut'});
-    });
-    G.from($$('.livello.si', $('#scena')), {scale: .3, rotate: -14, duration: .45, stagger: .11, delay: .5, ease: 'back.out(3)'});
-    animaPagella();
-  }
-  ($('.voti') || elenco).scrollIntoView({behavior: calmo ? 'auto' : 'smooth', block: 'start'});
+function posaSegno() {
+  const a = $('.passi [aria-current]'), s = $('.passi .segno'); if (!a || !s) return;
+  const ora = {left: a.offsetLeft, width: a.offsetWidth};
+  Object.assign(s.style, {left: ora.left + 'px', width: ora.width + 'px'});
+  if (anima && S.segno && S.segno.left !== ora.left) G.fromTo(s, S.segno, {...ora, duration: .6, ease: 'elastic.out(1,.8)'});
+  S.segno = ora;
+}
+/* cambio di passo: i pezzi scorrono dal lato verso cui si va; con "smista" le frasi volano dal foglio alla loro parte */
+function passa(n, smista) {
+  const k = S.sk, da = k.passo;
+  if (S.vista !== 'skill') { k.passo = n; return; }
+  const campo = smista && $('#sk-testo'), foglio = campo && campo.getBoundingClientRect(), fuoco = document.activeElement;
+  const suPassi = fuoco && fuoco.closest('.passi');
+  if (fuoco) fuoco.blur();
+  k.passo = n; disegna(); scrollTo({top: 0});
+  if (suPassi) { const b = $('.passi [aria-current]'); if (b) b.focus({preventScroll: true}); }
+  entra(Math.sign(n - da), foglio);
+}
+function entra(verso, foglio) {
+  const palco = $('.palco'); if (!anima || !palco) return;
+  const di = q => $$(q, palco), ritardo = foglio ? .5 : .15;
+  S.entrata = Date.now() + (foglio ? 2600 : 1300);
+  if (verso) G.fromTo(di('[data-pezzo]'), {x: verso * 130, opacity: 0, rotate: verso * 1.2}, {x: 0, opacity: 1, rotate: 0, duration: .65, stagger: .07, ease: 'power3.out', clearProps: 'transform,opacity'});
+  const versi = di('.verso');
+  if (foglio && versi.length) {
+    const passo = foglio.height / versi.length, posti = versi.map(v => v.getBoundingClientRect());
+    versi.forEach((v, i) => G.fromTo(v, {x: foglio.left - posti[i].left, y: foglio.top + i * passo - posti[i].top, rotate: G.utils.random(-5, 5)}, {x: 0, y: 0, rotate: 0, duration: .9, delay: .1 + i * .06, ease: 'power3.inOut', clearProps: 'transform'}));
+  } else if (verso) G.fromTo(versi, {x: verso * 40, opacity: 0}, {x: 0, opacity: 1, duration: .45, stagger: .025, delay: .1, ease: 'power3.out', clearProps: 'transform,opacity'});
+  G.fromTo(di('.esito'), {y: 46, scale: .9, opacity: 0}, {y: 0, scale: 1, opacity: 1, duration: .55, stagger: .12, delay: ritardo, ease: 'back.out(1.7)', clearProps: 'transform,opacity'});
+  di('.giro').forEach((c, i) => G.fromTo(c, {strokeDashoffset: 100}, {strokeDashoffset: 100 - c.dataset.giro, duration: 1.1, delay: ritardo + i * .12, ease: 'power3.out'}));
+  di('[data-voto]').forEach((el, i) => { const o = {v: 0}, fine = +el.dataset.voto, scrive = () => el.textContent = 'dec' in el.dataset ? dec(o.v) : Math.round(o.v); scrive(); G.to(o, {v: fine, duration: 1, delay: ritardo + i * .12, ease: 'power2.out', onUpdate: scrive}); });
+  G.fromTo(di('.asta i'), {scaleX: 0}, {scaleX: 1, duration: .9, stagger: .05, delay: .25, ease: 'power4.out'});
+  G.fromTo(di('.delta'), {scale: 0, rotate: -25}, {scale: 1, rotate: 0, duration: .45, stagger: .07, delay: .9, ease: 'back.out(3)'});
+  G.fromTo(di('.livello'), {scale: .4, opacity: 0}, {scale: 1, opacity: 1, duration: .4, stagger: .06, delay: ritardo + .5, ease: 'back.out(2.5)'});
+  G.fromTo(di('.locandina'), {rotate: -16, scale: .7}, {rotate: -4, scale: 1, duration: .8, ease: 'back.out(2)'});
+}
+/* una parte in evidenza: le sue frasi restano accese, le altre si spengono */
+function accendiParte(id) {
+  S.acceso = id;
+  $$('.versi, .esiti', $('.palco')).forEach(x => x.classList.toggle('scelto', !!id));
+  $$('.verso, .esito', $('.palco')).forEach(x => x.classList.toggle('su', x.dataset.parte === id));
 }
 
 /* ---------- viste ---------- */
@@ -371,37 +461,11 @@ const VISTE = {
   }},
 
   skill: {nome: 'Skill', html() {
-    const k = S.sk, e = attuale();
-    const reels = D.reels.filter(x => x.frasi && x.frasi.length).sort((a, b) => b.creato.localeCompare(a.creato));
-    const incollate = S.analisi.filter(a => !a.reel && (a.versioni || a.esito)).sort((a, b) => b.creato - a.creato).slice(0, 8);
-    return testa('Skill', 'Strumenti che fanno un lavoro preciso. Il primo dà un voto a ogni parte di un reel, lo fa migliorare e confronta prima e dopo.') +
-    `<section class="pannello" data-sale><h2>Struttura del reel</h2>
-      <div class="modulo" style="margin-top:14px">
-        <label for="sk-reel">Reel<select class="campo" id="sk-reel"><option value="">Incollo un testo</option>${reels.map(x => `<option value="${esc(x.id)}"${x.id === k.reel ? ' selected' : ''}>${esc(x.title)} · ${esc(x.serie)}</option>`).join('')}</select></label>
-        <label for="sk-tipo">Tipo di video<select class="campo" id="sk-tipo"><option value="auto">Lo sceglie Claude</option>${Object.entries(TIPI).map(([id, t]) => `<option value="${id}"${id === k.tipo ? ' selected' : ''}>${t.nome}</option>`).join('')}</select></label>
-      </div>
-      <label class="nota" for="sk-testo" style="display:block;margin:14px 0 4px">Trascrizione, una frase per riga</label>
-      <textarea class="campo" id="sk-testo" rows="8" placeholder="Scegli un reel qui sopra, oppure incolla il testo di un video">${esc(k.testo)}</textarea>
-      <div class="riga" style="margin-top:12px"><button class="bottone pieno" data-sk="analizza"${k.attesa ? ' disabled' : ''}>${k.attesa === 'valuto' && !k.versioni.length ? 'Claude sta dando i voti…' : 'Dai i voti'}</button>
-        ${e ? '<button class="bottone" data-sk="copia">Copia analisi</button>' : ''}</div>
-      ${k.errore ? `<p role="alert" style="color:var(--spia);margin-top:8px">${esc(k.errore)}</p>` : ''}
-      <p class="nota" style="margin-top:8px">Le trascrizioni dei video possono avere errori: controlla nomi e parole.</p>
-      ${incollate.length ? `<div class="riga" style="margin-top:8px"><span class="nota">Testi analizzati:</span>${incollate.map(a => `<button class="chip" data-sk="apri" data-id="${esc(a.id)}">${esc(a.testo.slice(0, 32))}…</button>`).join('')}</div>` : ''}
-    </section>
-    ${pagella()}
-    <ol class="parti blocco">${PARTI.map(([id, nome, quando, cosa], i) => {
-      const p = e && e.parti[id];
-      return `<li class="parte p${i}"><header><h3>${nome}</h3><span>${quando}</span></header>${p && p.voto ? `<b class="pagellino ${p.voto >= 8 ? 'alto' : p.voto >= 6 ? 'medio' : 'basso'}">${p.voto}<small>/10</small></b>` : ''}<p class="nota">${cosa}</p>
-        ${p ? (p.n.map(n => `<p class="frase" data-n="${n}">${esc(e.frasi[n - 1])}</p>`).join('') || '<p class="frase manca">Manca in questo reel</p>') : ''}
-        ${p && p.nota ? `<p class="commento">${esc(p.nota)}</p>` : ''}${p && p.proposta ? `<p class="commento"><b>Proposta:</b> ${esc(p.proposta)}</p>` : ''}</li>`;
-    }).join('')}</ol>
-    ${e ? `<section class="blocco pannello"><h2>${TIPI[e.tipo].nome}</h2><p class="sotto">${TIPI[e.tipo].regola}</p>
-      <ul class="controlli">${verifiche(e).map(c => `<li class="${c.ok ? 'si' : 'no'}"><i>${c.ok ? '✓' : '✕'}</i> ${esc(c.t)}</li>`).join('')}</ul>
-      <div class="riga">${LIVELLI.map((l, i) => { const c = e.livelli.includes(i), serve = TIPI[e.tipo].livelli.includes(i); return `<span class="livello${c ? ' si' : serve ? ' manca' : ''}">${i} ${l}${c ? '' : serve ? ' · manca' : ' · non serve'}</span>`; }).join('')}</div>
-      ${e.consigli.length ? `<h3 style="margin-top:18px">Da cambiare</h3><ul style="margin:8px 0 0 18px">${e.consigli.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}</section>
-    <section class="blocco pannello"><h2>Nuova versione</h2><p class="sotto">Correggi il testo a mano e fallo valutare, oppure fallo migliorare a Claude.</p>
-      <textarea class="campo" id="sk-nuovo" rows="10" style="margin:12px 0" aria-label="Testo della nuova versione">${esc(k.bozza)}</textarea>
-      <div class="riga"><button class="bottone pieno" data-sk="valuta"${k.attesa ? ' disabled' : ''}>Valuta la mia versione</button><button class="bottone" data-sk="riscrivi"${k.attesa ? ' disabled' : ''}>Migliora le parti deboli</button><button class="bottone" data-sk="copia-nuovo">Copia copione</button><button class="bottone" data-sk="richiesta">Copia richiesta per il reel</button></div></section>` : ''}`;
+    const k = S.sk, si = pronto(), passo = si ? k.passo : 1;
+    return `<header class="testa-skill"><h1 data-titolo aria-label="Skill">${lettere('Skill')}</h1>
+      <nav class="passi" aria-label="Passi">${['Testo', 'Voti', 'Nuova versione'].map((t, i) => `<button data-sk="passo" data-n="${i + 1}"${i + 1 === passo ? ' aria-current="step"' : ''}${(i && !si) || k.attesa ? ' disabled' : ''}><b>${i + 1}</b>${t}</button>`).join('')}<span class="segno" aria-hidden="true"></span></nav></header>
+    ${k.errore ? `<p role="alert" class="guaio">${esc(k.errore)}</p>` : ''}
+    <div class="palco">${[passoTesto, passoVoti, passoNuova][passo - 1]()}</div>`;
   }},
 
   contatti: {nome: 'Contatti', html() {
@@ -444,6 +508,7 @@ function pulisci() { trigger.forEach(t => t.kill()); trigger = []; cicli.forEach
 function muovi(prima) {
   const scena = $('#scena');
   orologio();
+  if (S.vista === 'skill') { S.acceso = ''; adatta(); posaSegno(); if (prima) entra(1); }
   if (!anima) return;
   pulisci();
   const lettereT = $$('[data-titolo] .lettera', scena);
@@ -490,7 +555,7 @@ function muovi(prima) {
   if (prima) {
     const uscite = $$('.uscita', scena);
     if (uscite.length) G.from(uscite, {y: -220, x: () => G.utils.random(-160, 160), rotate: () => G.utils.random(-25, 25), scale: 1.4, opacity: 0, duration: .8, ease: 'back.out(1.3)', stagger: .05});
-    const aste = $$('.asta i', scena);
+    const aste = $$('.asta i', scena).filter(x => !x.closest('.palco'));
     if (aste.length) G.from(aste, {scaleX: 0, duration: 1, ease: 'power4.out', stagger: .07, delay: .2});
   }
   ScrollTrigger.refresh();
@@ -737,7 +802,7 @@ document.addEventListener('click', e => { if (e.target.classList.contains('volo'
 /* ---------- eventi della skill ---------- */
 function carica(a) {
   const versioni = a.versioni || [{chi: 'Originale', testo: a.testo, esito: a.esito}];
-  Object.assign(S.sk, {reel: a.reel || '', testo: a.testo, versioni: versioni.map(v => ({...v})), scelta: versioni.length - 1, bozza: versioni[versioni.length - 1].testo, chiave: a.id, errore: ''});
+  Object.assign(S.sk, {reel: a.reel || '', testo: a.testo, versioni: versioni.map(v => ({...v})), scelta: versioni.length - 1, bozza: versioni[versioni.length - 1].testo, chiave: a.id, errore: '', passo: 1});
 }
 const salvataDi = id => S.analisi.find(a => a.id === id && (a.versioni || a.esito));
 document.addEventListener('click', e => {
@@ -749,8 +814,14 @@ document.addEventListener('click', e => {
   if (t.dataset.sk === 'copia' && attuale()) return copia(testoAnalisi(attuale()), 'Analisi copiata');
   if (t.dataset.sk === 'copia-nuovo') return copia(k.bozza, 'Copione copiato');
   if (t.dataset.sk === 'richiesta') return copia(`Crea un nuovo reel con questo copione, nello stile "concetti in movimento" con un'identità diversa dagli ultimi:\n\n${k.bozza}`, 'Richiesta copiata: incollala nella chat con Claude');
-  if (t.dataset.sk === 'versione') { k.scelta = +t.dataset.i; k.bozza = k.versioni[k.scelta].testo; t.blur(); disegna(); return animaPagella(); }
-  if (t.dataset.sk === 'apri') { const a = salvataDi(t.dataset.id); if (a) { carica(a); t.blur(); disegna(); smista('#sk-testo'); } }
+  if (t.dataset.sk === 'versione') { k.scelta = +t.dataset.i; k.bozza = k.versioni[k.scelta].testo; t.blur(); disegna(); return entra(0); }
+  if (t.dataset.sk === 'passo') { const n = +t.dataset.n; return n === k.passo ? undefined : passa(n); }
+  if (t.dataset.sk === 'fuoco') {
+    const su = t.getAttribute('aria-pressed') !== 'true';
+    $$('.esito').forEach(x => x.setAttribute('aria-pressed', String(su && x === t)));
+    return accendiParte(su ? t.dataset.parte : '');
+  }
+  if (t.dataset.sk === 'apri') { const a = salvataDi(t.dataset.id); if (a) { carica(a); t.blur(); disegna(); entra(1); } }
 });
 document.addEventListener('change', e => {
   const t = e.target;
@@ -758,12 +829,23 @@ document.addEventListener('change', e => {
   if (t.id !== 'sk-reel' || S.sk.attesa) return;
   const r = t.value && reelDi(t.value), salvata = r && salvataDi(r.id);
   if (salvata) carica(salvata);
-  else Object.assign(S.sk, {reel: t.value, testo: r ? trascritto(r) : '', versioni: [], scelta: 0, bozza: '', chiave: '', errore: ''});
+  else Object.assign(S.sk, {reel: t.value, testo: r ? trascritto(r) : '', versioni: [], scelta: 0, bozza: '', chiave: '', errore: '', passo: 1});
   t.blur();
-  disegna();
-  if (salvata) smista('#sk-testo');
+  disegna(); entra(1);
 });
-document.addEventListener('input', e => { if (e.target.id === 'sk-testo') S.sk.testo = e.target.value; if (e.target.id === 'sk-nuovo') S.sk.bozza = e.target.value; });
+document.addEventListener('input', e => { 
+  const t = e.target;
+  if (t.id === 'sk-testo') { S.sk.testo = t.value; const b = $('#sk-vota'); if (b && pronto()) b.textContent = cambiato() ? 'Dai i voti al testo nuovo' : 'Rifai i voti'; }
+  if (t.id === 'sk-nuovo') S.sk.bozza = t.value;
+  if (t.dataset.adatta) adatta();
+});
+// solo se il puntatore si muove davvero: altrimenti i voti appaiono già spenti sotto un mouse fermo
+document.addEventListener('pointermove', e => {
+  if (S.vista !== 'skill' || e.pointerType !== 'mouse' || !(e.movementX || e.movementY)) return;
+  const t = e.target.closest('.palco .esito, .palco .verso'), fisso = $('.esito[aria-pressed="true"]');
+  const id = t ? t.dataset.parte : fisso ? fisso.dataset.parte : '';
+  if (id !== S.acceso) accendiParte(id);
+});
 
 /* ---------- eventi ---------- */
 document.addEventListener('click', e => {
@@ -830,7 +912,7 @@ document.addEventListener('input', e => { if (e.target.id === 'idea') S.bozzaIde
 document.addEventListener('focusout', () => setTimeout(() => { if (S.rimandato) { S.rimandato = false; disegna(); } }, 200));
 addEventListener('keydown', e => { if (e.key === 'Escape') { chiudi(); chiudiVolo(); } });
 addEventListener('hashchange', () => { chiudi(); chiudiVolo(); ferma(); vai(); });
-addEventListener('resize', () => pillola(true));
+addEventListener('resize', () => { pillola(true); if (S.vista === 'skill') { adatta(); S.segno = null; posaSegno(); } });
 
 /* carte che si inclinano sotto il puntatore */
 if (anima && matchMedia('(hover: hover)').matches) {
@@ -898,7 +980,7 @@ if (window.claude && window.claude.hot) {
   window.claude.hot.snapshot && window.claude.hot.snapshot(() => ({bozzaIdea: S.bozzaIdea, filtro: S.filtro, sk: {...S.sk, attesa: ''}}));
   window.claude.hot.ready ? window.claude.hot.ready(riparti) : riparti(window.claude.hot.data);
 } else riparti();
-document.fonts && document.fonts.ready.then(() => pillola(true));
+document.fonts && document.fonts.ready.then(() => { pillola(true); if (S.vista === 'skill') { adatta(); S.segno = null; posaSegno(); } });
 
 (async () => {
   const c = window.claude; if (!c || !c.use) return;

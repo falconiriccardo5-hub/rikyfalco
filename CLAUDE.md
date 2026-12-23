@@ -91,3 +91,4 @@ Non inventare testimonianze, risultati di clienti, prezzi o collaborazioni.
 Artifact https://claude.ai/artifact/31xvd77atLgaUgNtqLuVMb (nome "Regia": non usare "RF Coaching", è un altro progetto). Codice in `studio/`.
 Dopo un reel nuovo: copertina in `studio/c/`, anteprima leggera in `studio/v/`, riga in `studio/gen_data.py`, poi rigenerare `data.js` e aggiornare la pagina.
 `c/`, `v/`, `t/` e `data.js` NON vanno su GitHub (repository pubblico). Il ventaglio di copertine in Oggi deve restare aperto (richiesta di Riccardo).
+Pagina Skill: tre passi (Testo, Voti, Nuova versione). Il testo del reel si vede SEMPRE tutto, mai un riquadro da scorrere; ordinata e animata (richiesta di Riccardo).
