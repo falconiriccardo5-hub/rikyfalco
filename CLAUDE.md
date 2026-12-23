@@ -52,7 +52,8 @@ Ordine nel video:
 3. **Stile di vita** (un gesto piccolo dentro una giornata vera). 4. **Falso mito dell'amica/cugino so-tutto-io**
 (battuta sbagliata → risposta affettuosa, mai umiliare). 5. **Quotidianità**: chat/vocale, diario a orari, test davanti allo schermo,
 a tavola/in famiglia, domanda vera ricevuta, "tipico cliente di palestra" (il formato con più persone raggiunte a dicembre).
-I personaggi inventati si dichiarano ("storia di fantasia").
+I personaggi inventati si dichiarano ("storia di fantasia") **dentro il video**, a voce o a schermo.
+**In caption NON scrivere** "storia di fantasia" né "video realizzato con AI/clone" (richiesta di Riccardo, 23/12/2026): per l'AI basta l'etichetta "contenuto AI" di Instagram, sempre attiva.
 
 Caption: hook provocatorio → corpo che descrive il problema → CTA che converte. Hashtag senza spazi.
 Non inventare testimonianze, risultati di clienti, prezzi o collaborazioni.
